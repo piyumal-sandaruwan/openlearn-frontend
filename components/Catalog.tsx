@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Clock, BookOpen, Star, SearchX } from "lucide-react";
 import { categories, Category, Course } from "@/lib/courses";
@@ -5,17 +6,11 @@ import { Button } from "./ui/button";
 export function price(c: Course) {
   return c.price ? "LKR " + c.price.toLocaleString("en-US") : "Free";
 }
-export function CourseCard({
-  course: c,
-  preview,
-}: {
-  course: Course;
-  preview: (c: Course) => void;
-}) {
+export function CourseCard({ course: c }: { course: Course }) {
   return (
-    <button
+    <Link
       className="flex flex-col rounded-xl overflow-hidden bg-panel border text-left hover:border-blue-400 transition-colors"
-      onClick={() => preview(c)}
+      href={"/courses/" + c.slug}
     >
       <Image
         width={640}
@@ -47,7 +42,7 @@ export function CourseCard({
           {price(c)}
         </strong>
       </span>
-    </button>
+    </Link>
   );
 }
 interface GridProps {
@@ -56,7 +51,7 @@ interface GridProps {
   filter: (c: Category | "All") => void;
   all: boolean;
   reset: () => void;
-  preview: (c: Course) => void;
+
   query: string;
 }
 export function CourseGrid({
@@ -65,7 +60,7 @@ export function CourseGrid({
   filter,
   all,
   reset,
-  preview,
+
   query,
 }: GridProps) {
   return (
@@ -102,7 +97,7 @@ export function CourseGrid({
       {list.length ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {list.map((c) => (
-            <CourseCard key={c.title} course={c} preview={preview} />
+            <CourseCard key={c.title} course={c} />
           ))}
         </div>
       ) : (
@@ -114,22 +109,5 @@ export function CourseGrid({
         </div>
       )}
     </section>
-  );
-}
-export function CoursePreviewDialog({ course: c }: { course: Course }) {
-  return (
-    <>
-      <p>
-        {c.lecturer} · {c.level} · {c.duration} · {c.lessons} lessons
-      </p>
-      <p className="my-5">{c.description}</p>
-      <h3>Course outline</h3>
-      <ol className="list-decimal pl-6 my-4 space-y-2">
-        {c.modules.map((m) => (
-          <li key={m}>{m}</li>
-        ))}
-      </ol>
-      <strong className="text-primary">{price(c)}</strong>
-    </>
   );
 }

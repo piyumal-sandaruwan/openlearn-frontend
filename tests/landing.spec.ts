@@ -12,15 +12,29 @@ for (const width of [1440, 768, 375])
     ).toBe(width);
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).first().click();
-    const cards = page.locator("#courses button:has(img)");
+    const cards = page.locator("#courses a:has(img)");
     await expect(cards).toHaveCount(8);
     await click("View All Courses");
     await expect(cards).toHaveCount(12);
     await page.locator("#categories").getByText("Business").click();
     await expect(cards).toHaveCount(2);
     await cards.first().click();
-    await expect(page.getByText("Course outline")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Business Strategy Essentials" }),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.locator("aside img").evaluate((img) => (img as HTMLImageElement).decode());
+    await page.screenshot({ path: "test-results/course-" + width + ".jpg" });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await click("Expand all");
+    await expect(page.getByText(/Practice assignment/)).toHaveCount(3);
+    await click("Collapse all");
+    await click("Enroll now");
+    await expect(page.getByText("Enrollment preview")).toBeVisible();
     await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Courses", exact: true }).click();
     await page.locator("#courses").getByText("All", { exact: true }).click();
     if (width < 640) await click("Toggle navigation");
     const input = page.getByRole("textbox", { name: "Search courses" });
@@ -41,5 +55,4 @@ for (const width of [1440, 768, 375])
     await click("Become a Lecturer");
     await expect(page.getByLabel("Lecturer", { exact: true })).toBeChecked();
   });
-
 

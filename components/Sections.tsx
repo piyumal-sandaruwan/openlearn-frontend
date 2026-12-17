@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   BookOpenCheck,
   Download,
@@ -76,9 +77,9 @@ export function CertificationSection() {
           </div>
         ))}
         <Button asChild>
-          <a href="#courses">
+          <Link href="/#courses">
             Explore Courses <ArrowRight size={16} />
-          </a>
+          </Link>
         </Button>
       </div>
     </section>
@@ -95,9 +96,7 @@ export function LecturerCTA({ join }: { join: () => void }) {
         Turn your professional experience into practical courses for OpenLearn
         students.
       </p>
-      <Button onClick={join}>
-        Become a Lecturer
-      </Button>
+      <Button onClick={join}>Become a Lecturer</Button>
     </section>
   );
 }
@@ -121,9 +120,9 @@ export function Footer({ show }: { show: (key: keyof typeof info) => void }) {
         </p>
       </div>
       <div className="links">
-        <a href="#courses">Explore Courses</a>
-        <a href="#categories">Categories</a>
-        <a href="#teach">Become a Lecturer</a>
+        <Link href="/#courses">Explore Courses</Link>
+        <Link href="/#categories">Categories</Link>
+        <Link href="/#teach">Become a Lecturer</Link>
       </div>
       <div className="links">
         {(Object.keys(info) as (keyof typeof info)[]).slice(0, 4).map((k) => (

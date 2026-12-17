@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -19,8 +20,8 @@ import { Button } from "./ui/button";
 import BlurText from "./BlurText";
 export function Logo() {
   return (
-    <a
-      href="#home"
+    <Link
+      href="/#home"
       className="inline-flex items-center gap-2 text-[25px] font-bold tracking-[-1px]"
     >
       <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden>
@@ -31,7 +32,7 @@ export function Logo() {
         <path fill="#60a5fa" d="M7 2q7 1 11 5 5-4 11-5v5q-6 1-11 5Q13 8 7 7z" />
       </svg>
       OpenLearn
-    </a>
+    </Link>
   );
 }
 interface FilterProps {
@@ -80,6 +81,7 @@ export function Navbar({
   auth,
   query,
   search,
+  submit,
 }: FilterProps &
   SearchProps & { auth: (role: "Student" | "Sign In") => void }) {
   const [open, set] = useState(false);
@@ -88,10 +90,10 @@ export function Navbar({
       <div className="wrap flex h-[76px] items-center justify-between gap-5">
         <Logo />
         <nav className="hidden xl:flex gap-7 items-center text-sm font-medium">
-          <a href="#home" className="text-primary">
+          <Link href="/#home" className={submit ? undefined : "text-primary"}>
             Home
-          </a>
-          <a href="#courses">Explore Courses</a>
+          </Link>
+          <Link href="/#courses">Explore Courses</Link>
           <Drop.Root>
             <Drop.Trigger className="flex items-center gap-1 hover:text-primary">
               Categories
@@ -114,10 +116,10 @@ export function Navbar({
               </Drop.Content>
             </Drop.Portal>
           </Drop.Root>
-          <a href="#teach">Become a Lecturer</a>
+          <Link href="/#teach">Become a Lecturer</Link>
         </nav>
         <div className="hidden sm:block flex-1 max-w-[240px]">
-          <CourseSearch {...{ query, search }} />
+          <CourseSearch {...{ query, search, submit }} />
         </div>
         <div className="flex items-center gap-3">
           <Button
@@ -144,17 +146,20 @@ export function Navbar({
         <nav className="xl:hidden border-t p-5 grid gap-4 max-h-[75dvh] overflow-auto text-sm">
           <div className="sm:hidden">
             <CourseSearch
-              submit={() => set(false)}
+              submit={() => {
+                set(false);
+                submit?.();
+              }}
               query={query}
               search={search}
             />
           </div>
-          <a onClick={() => set(false)} href="#home">
+          <Link onClick={() => set(false)} href="/#home">
             Home
-          </a>
-          <a onClick={() => set(false)} href="#courses">
+          </Link>
+          <Link onClick={() => set(false)} href="/#courses">
             Explore Courses
-          </a>
+          </Link>
           <details>
             <summary>Categories</summary>
             {categories.map((c) => (
@@ -170,9 +175,9 @@ export function Navbar({
               </button>
             ))}
           </details>
-          <a onClick={() => set(false)} href="#teach">
+          <Link onClick={() => set(false)} href="/#teach">
             Become a Lecturer
-          </a>
+          </Link>
           <button
             className="text-left"
             onClick={() => {
@@ -210,12 +215,12 @@ export function HeroSection() {
         </p>
         <div className="flex justify-center gap-3 mt-8 flex-wrap">
           <Button asChild className="h-12 text-base">
-            <a href="#courses">
+            <Link href="/#courses">
               Explore Courses <ArrowRight size={18} />
-            </a>
+            </Link>
           </Button>
           <Button asChild variant="outline" className="h-12 text-base">
-            <a href="#teach">Become a Lecturer</a>
+            <Link href="/#teach">Become a Lecturer</Link>
           </Button>
         </div>
       </div>
@@ -233,10 +238,7 @@ const icons = [
 
 export function CategorySection({ select }: FilterProps) {
   return (
-    <section
-      aria-label="Course categories"
-      className="bg-band border-y py-7"
-    >
+    <section aria-label="Course categories" className="bg-band border-y py-7">
       <div className="wrap grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {categories.map((c, i) => {
           const Icon = icons[i];
@@ -257,4 +259,3 @@ export function CategorySection({ select }: FilterProps) {
     </section>
   );
 }
-

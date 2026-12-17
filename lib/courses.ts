@@ -8,6 +8,7 @@ export const categories = [
 ] as const;
 export type Category = (typeof categories)[number];
 export interface Course {
+  slug: string;
   title: string;
   lecturer: string;
   category: Category;
@@ -19,7 +20,13 @@ export interface Course {
   price: number;
   photo: number;
   description: string;
-  modules: string[];
+  requirements: string;
+  modules: CourseModule[];
+}
+interface CourseModule {
+  title: string;
+  outcome: string;
+  exercise: string;
 }
 function course(
   title: string,
@@ -33,9 +40,11 @@ function course(
   price: number,
   photo: number,
   description: string,
-  ...modules: string[]
+  requirements: string,
+  ...modules: CourseModule[]
 ): Course {
   return {
+    slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     title,
     lecturer,
     category: categories[index],
@@ -47,6 +56,7 @@ function course(
     price,
     photo,
     description,
+    requirements,
     modules,
   };
 }
@@ -63,10 +73,27 @@ export const courses = [
     6500,
     1181675,
     "Build and deploy a task manager from the first component to a working API.",
-    "React components and state",
-    "Node.js routes",
-    "Database queries",
-    "Testing and deployment",
+    "Basic JavaScript, HTML and CSS",
+    {
+      title: "React components and state",
+      outcome: "Build reusable React components",
+      exercise: "Share task state between a form and list.",
+    },
+    {
+      title: "Node.js routes",
+      outcome: "Design a REST API with Node.js",
+      exercise: "Validate requests to create and update tasks.",
+    },
+    {
+      title: "Database queries",
+      outcome: "Store and retrieve data with SQL",
+      exercise: "Join users and tasks to filter results by owner.",
+    },
+    {
+      title: "Testing and deployment",
+      outcome: "Test and deploy a working application",
+      exercise: "Run integration tests and publish the client and API.",
+    },
   ),
   course(
     "Generative AI Fundamentals",
@@ -80,9 +107,22 @@ export const courses = [
     0,
     8386440,
     "Use generative models to research, draft and evaluate content for everyday projects.",
-    "How models generate text",
-    "Prompt design",
-    "Checking outputs and bias",
+    "No previous AI experience required",
+    {
+      title: "How models generate text",
+      outcome: "Explain how models generate text",
+      exercise: "Compare several responses to an identical request.",
+    },
+    {
+      title: "Prompt design",
+      outcome: "Write clear prompts",
+      exercise: "Specify the audience, format and examples for a draft.",
+    },
+    {
+      title: "Checking outputs and bias",
+      outcome: "Identify bias and unsupported claims",
+      exercise: "Check generated facts against sources and edit the output.",
+    },
   ),
   course(
     "Business Strategy Essentials",
@@ -96,9 +136,22 @@ export const courses = [
     3900,
     3184292,
     "Turn a market opportunity into a business plan with measurable targets.",
-    "Customer needs",
-    "Competitive positioning",
-    "Choosing success metrics",
+    "No business background required",
+    {
+      title: "Customer needs",
+      outcome: "Identify customer needs",
+      exercise: "Group interview notes into recurring problems.",
+    },
+    {
+      title: "Competitive positioning",
+      outcome: "Define a competitive advantage",
+      exercise: "Map competitors by price and customer value.",
+    },
+    {
+      title: "Choosing success metrics",
+      outcome: "Set measurable goals",
+      exercise: "Build a scorecard with quarterly targets.",
+    },
   ),
   course(
     "UI/UX Design with Figma",
@@ -112,10 +165,27 @@ export const courses = [
     5200,
     196644,
     "Design a mobile booking experience and test your prototype with users.",
-    "User journeys",
-    "Wireframes and components",
-    "Interactive prototypes",
-    "Usability testing",
+    "A free Figma account",
+    {
+      title: "User journeys",
+      outcome: "Map a customer journey",
+      exercise: "Trace the steps to confirm an appointment.",
+    },
+    {
+      title: "Wireframes and components",
+      outcome: "Create reusable components",
+      exercise: "Design form fields and buttons with state variants.",
+    },
+    {
+      title: "Interactive prototypes",
+      outcome: "Prototype a booking flow",
+      exercise: "Connect screens for selecting a time slot.",
+    },
+    {
+      title: "Usability testing",
+      outcome: "Run a usability test",
+      exercise: "Observe a booking and prioritize interface fixes.",
+    },
   ),
   course(
     "Data Analysis with Python",
@@ -129,9 +199,22 @@ export const courses = [
     5800,
     669615,
     "Clean sales records and explain seasonal trends in a reproducible notebook.",
-    "Exploring pandas",
-    "Missing values",
-    "Visualizing trends",
+    "Basic Python skills",
+    {
+      title: "Exploring pandas",
+      outcome: "Explore datasets with pandas",
+      exercise: "Import sales records and inspect column types.",
+    },
+    {
+      title: "Missing values",
+      outcome: "Handle incomplete data",
+      exercise: "Compare dropping rows with filling missing values.",
+    },
+    {
+      title: "Visualizing trends",
+      outcome: "Visualize seasonal patterns",
+      exercise: "Plot monthly sales and explain unexpected changes.",
+    },
   ),
   course(
     "Digital Marketing Foundations",
@@ -145,9 +228,22 @@ export const courses = [
     0,
     905163,
     "Create a campaign plan for a small brand with a limited budget.",
-    "Audience research",
-    "Channel selection",
-    "Campaign reporting",
+    "No marketing experience required",
+    {
+      title: "Audience research",
+      outcome: "Define a target audience",
+      exercise: "Build an audience profile from interviews.",
+    },
+    {
+      title: "Channel selection",
+      outcome: "Choose marketing channels",
+      exercise: "Allocate a budget across paid and organic campaigns.",
+    },
+    {
+      title: "Campaign reporting",
+      outcome: "Measure campaign performance",
+      exercise: "Calculate conversion rates and recommend an experiment.",
+    },
   ),
   course(
     "Advanced TypeScript Patterns",
@@ -161,9 +257,22 @@ export const courses = [
     4900,
     546819,
     "Refactor a JavaScript library into a type-safe public API.",
-    "Generic constraints",
-    "Conditional types",
-    "Testing inferred types",
+    "Experience writing TypeScript",
+    {
+      title: "Generic constraints",
+      outcome: "Constrain generic functions",
+      exercise: "Build a helper that accepts only valid object keys.",
+    },
+    {
+      title: "Conditional types",
+      outcome: "Transform types conditionally",
+      exercise: "Infer response types from API definitions.",
+    },
+    {
+      title: "Testing inferred types",
+      outcome: "Test a public type contract",
+      exercise: "Write compile-time tests for valid and invalid calls.",
+    },
   ),
   course(
     "Machine Learning in Practice",
@@ -177,9 +286,22 @@ export const courses = [
     7500,
     3861969,
     "Build a demand forecasting model and evaluate it against a baseline.",
-    "Feature engineering",
-    "Model training",
-    "Validation and drift",
+    "Python, statistics and regression",
+    {
+      title: "Feature engineering",
+      outcome: "Prepare time-series features",
+      exercise: "Create lagged variables without leaking future values.",
+    },
+    {
+      title: "Model training",
+      outcome: "Train a forecasting model",
+      exercise: "Compare regression with a seasonal baseline.",
+    },
+    {
+      title: "Validation and drift",
+      outcome: "Detect model drift",
+      exercise: "Evaluate rolling errors and set a retraining threshold.",
+    },
   ),
   course(
     "Agile Project Management",
@@ -193,9 +315,22 @@ export const courses = [
     4200,
     3184465,
     "Plan a product release with a cross-functional team.",
-    "Scope and priorities",
-    "Sprint planning",
-    "Retrospectives",
+    "Experience working on team projects",
+    {
+      title: "Scope and priorities",
+      outcome: "Prioritize a backlog",
+      exercise: "Rank stories by customer impact and effort.",
+    },
+    {
+      title: "Sprint planning",
+      outcome: "Plan a realistic sprint",
+      exercise: "Estimate team capacity and agree on a sprint goal.",
+    },
+    {
+      title: "Retrospectives",
+      outcome: "Facilitate retrospectives",
+      exercise: "Assign owners and deadlines to improvements.",
+    },
   ),
   course(
     "Visual Design for the Web",
@@ -209,9 +344,22 @@ export const courses = [
     3500,
     1779487,
     "Create a responsive portfolio using typography, spacing and color.",
-    "Type scales",
-    "Contrast and color",
-    "Responsive grids",
+    "No design experience required",
+    {
+      title: "Type scales",
+      outcome: "Build a typography scale",
+      exercise: "Choose sizes for headings, body text and captions.",
+    },
+    {
+      title: "Contrast and color",
+      outcome: "Check color contrast",
+      exercise: "Test text against light and dark surfaces.",
+    },
+    {
+      title: "Responsive grids",
+      outcome: "Create responsive layouts",
+      exercise: "Adapt a portfolio grid to three viewport sizes.",
+    },
   ),
   course(
     "Excel for Data Analytics",
@@ -225,9 +373,22 @@ export const courses = [
     0,
     590022,
     "Turn raw spreadsheet data into a monthly performance report.",
-    "Data cleaning",
-    "Pivot tables",
-    "Dashboard charts",
+    "Access to Microsoft Excel",
+    {
+      title: "Data cleaning",
+      outcome: "Clean inconsistent spreadsheets",
+      exercise: "Normalize dates and remove duplicate transactions.",
+    },
+    {
+      title: "Pivot tables",
+      outcome: "Summarize data in pivot tables",
+      exercise: "Group revenue by product and month.",
+    },
+    {
+      title: "Dashboard charts",
+      outcome: "Build an interactive report",
+      exercise: "Connect charts to filters and highlight changes.",
+    },
   ),
   course(
     "Social Media Content Strategy",
@@ -241,8 +402,21 @@ export const courses = [
     3800,
     267350,
     "Build an editorial calendar for a product launch.",
-    "Brand voice",
-    "Content planning",
-    "Measuring engagement",
+    "Basic knowledge of social platforms",
+    {
+      title: "Brand voice",
+      outcome: "Define a brand voice",
+      exercise: "Adapt a launch announcement for two audiences.",
+    },
+    {
+      title: "Content planning",
+      outcome: "Plan a publishing calendar",
+      exercise: "Schedule a month of posts around launch milestones.",
+    },
+    {
+      title: "Measuring engagement",
+      outcome: "Evaluate engagement",
+      exercise: "Compare saves, clicks and comments across formats.",
+    },
   ),
 ];
