@@ -1,9 +1,15 @@
+import {
+  writeCourse,
+  courseBySlug,
+  privateLessons,
+} from "@/lib/server/builder";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   Actor,
   Busy,
+  localDemo,
   cookieName,
   cookieOptions,
   db,
@@ -49,7 +55,7 @@ const error = (status: number, message: string) =>
 const invalid = () => error(400, "Check your entries and try again.");
 const forbidden = () => error(403, "Access denied.");
 const slow = () => error(429, "Too many requests. Please try again later.");
-async function read(req: NextRequest) {
+async function read(req: NextRequest, max = 8192) {
   const reader = req.body?.getReader();
   if (!reader) return;
   let size = 0;
@@ -58,7 +64,7 @@ async function read(req: NextRequest) {
     const { value, done } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 8192) {
+    if (size > max) {
       await reader.cancel();
       return;
     }
@@ -210,12 +216,18 @@ function admin(action: string, data: unknown, reviewer: string) {
   const parsed = manage.safeParse(data);
   if (!parsed.success) return invalid();
   const { slug, email: address } = parsed.data;
-  const c = courses.find((c) => c.slug === slug);
+  const c =
+    courses.find((c) => c.slug === slug) ??
+    courseBySlug(slug, action === "revoke" ? parsed.data.accountId : undefined);
   const user = db()
     .prepare("SELECT id,role FROM users WHERE email=? AND id=?")
     .get(address, parsed.data.accountId) as Actor | undefined;
   if (!c || !user) return invalid();
-  if (action === "assign" && user.role === "Lecturer") {
+  if (
+    action === "assign" &&
+    user.role === "Lecturer" &&
+    courses.some((course) => course.slug === slug)
+  ) {
     db()
       .prepare(
         "INSERT INTO courses(slug,owner) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET owner=excluded.owner",
@@ -250,9 +262,59 @@ async function handle(req: NextRequest, action: string) {
   )
     return error(415, "JSON required.");
   if (!limit("global", 600, 60)) return slow();
-  const data = await read(req).catch(() => undefined);
-  if (!data) return invalid();
+  const building = [
+    "save-draft",
+    "publish",
+    "archive",
+    "delete-draft",
+    "restore",
+  ].includes(action);
   const token = req.cookies.get(cookieName)?.value ?? "";
+  if (building) {
+    const actor = identify(token);
+    if (!actor) return error(401, "Sign in to continue.");
+    if (actor.role !== "Lecturer") return forbidden();
+    if (!limit("builder:" + actor.id, 40, 60)) return slow();
+  }
+  const data = await read(req, building ? 512 * 1024 : 8192).catch(
+    () => undefined,
+  );
+  if (!data) return invalid();
+  if (action === "demo") {
+    if (!localDemo) return forbidden();
+    const input = z
+      .strictObject({ role: z.enum(["Student", "Lecturer"]) })
+      .safeParse(data);
+    if (!input.success) return invalid();
+    if (!limit("demo", 30, 60)) return slow();
+    const role = input.data.role;
+    const id = "demo-" + role.toLowerCase();
+    db()
+      .prepare(
+        "INSERT OR IGNORE INTO users(id,email,name,hash,role) VALUES(?,?,?,?,?)",
+      )
+      .run(
+        id,
+        id + "@example.invalid",
+        role === "Lecturer" ? "Anjali Fernando" : "Alex Perera",
+        "disabled",
+        role,
+      );
+    if (
+      !db()
+        .prepare("SELECT 1 FROM users WHERE id=? AND role=? AND hash=?")
+        .get(id, role, "disabled")
+    )
+      return forbidden();
+    const response = send({ ok: true });
+    response.cookies.set(cookieName, session(id, token), {
+      ...cookieOptions,
+      maxAge: lifetime,
+    });
+    return response;
+  }
+  if (localDemo && (action === "login" || action === "register"))
+    return forbidden();
   if (action === "login" || action === "register")
     return auth(action, data, token);
   const user = identify(token);
@@ -269,7 +331,17 @@ async function handle(req: NextRequest, action: string) {
       action,
     )
   )
-    return user.role === "Admin" ? admin(action, data, user.id) : forbidden();
+    return user.role === "Admin"
+      ? action === "grant"
+        ? db()
+            .transaction(() => admin(action, data, user.id))
+            .immediate()
+        : admin(action, data, user.id)
+      : forbidden();
+  if (building) {
+    const response = writeCourse(user, action, data);
+    return send(response.data, response.status);
+  }
   if (action === "edit") {
     if (user.role !== "Lecturer") return forbidden();
     const parsed = target
@@ -319,22 +391,38 @@ async function handle(req: NextRequest, action: string) {
   ).safeParse(data);
   if (!parsed.success) return invalid();
   const { slug } = parsed.data;
-  const c = courses.find((c) => c.slug === slug);
+  const c =
+    courses.find((c) => c.slug === slug) ??
+    courseBySlug(slug, action === "enroll" ? undefined : user.id);
   if (!c) return error(404, "Course unavailable.");
   if (action === "enroll") {
     if (c.price)
       return error(403, "This course requires confirmed paid access.");
-    db()
+    const inserted = db()
       .prepare(
-        "INSERT INTO enrollments(uid,slug,updated) VALUES(?,?,?) ON CONFLICT DO NOTHING",
+        "INSERT INTO enrollments(uid,slug,updated) SELECT ?,?,? WHERE ?=1 OR EXISTS(SELECT 1 FROM authored WHERE slug=? AND status='Published' AND price=0) ON CONFLICT DO NOTHING",
       )
-      .run(user.id, slug, Date.now());
+      .run(
+        user.id,
+        slug,
+        Date.now(),
+        Number(courses.some((item) => item.slug === slug)),
+        slug,
+      );
+    if (
+      !inserted.changes &&
+      !enrolled(user.id).some((row) => row.slug === slug)
+    )
+      return forbidden();
     return send({ ok: true });
   }
   const row = enrolled(user.id).find((r) => r.slug === slug);
   if (!row) return forbidden();
   if (action === "content")
-    return send({ assignments: exercises[slug], progress: row.progress });
+    return send({
+      assignments: exercises[slug] ?? privateLessons(user.id, slug),
+      progress: row.progress,
+    });
   if (
     action === "complete" &&
     "index" in parsed.data &&

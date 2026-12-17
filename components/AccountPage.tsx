@@ -103,10 +103,12 @@ function AccountField({
   );
 }
 export function AccountPage({
+  demo = false,
   register,
   lecturer,
 }: {
   register: boolean;
+  demo?: boolean;
   lecturer: boolean;
 }) {
   const [role, setRole] = useState(lecturer ? "Lecturer" : "Student");
@@ -203,12 +205,18 @@ export function AccountPage({
         </Link>
         <div className="w-full max-w-[430px] mx-auto my-auto">
           <h1 className="font-bold text-[32px] sm:text-4xl tracking-[-.04em] leading-tight">
-            {register ? "Create your account" : "Welcome back"}
+            {demo
+              ? "Try OpenLearn"
+              : register
+                ? "Create your account"
+                : "Welcome back"}
           </h1>
           <p className="mt-2 text-secondary">
             {register
               ? "Choose how you want to use OpenLearn."
-              : "Sign in to your OpenLearn account."}
+              : demo
+                ? "Choose a demo account. No password needed."
+                : "Sign in to your OpenLearn account."}
           </p>
           <RadioGroup
             disabled={busy}
@@ -240,7 +248,36 @@ export function AccountPage({
               );
             })}
           </RadioGroup>
-          {done ? (
+          {demo ? (
+            <div className="grid gap-4">
+              <Button
+                disabled={busy}
+                className="h-12 text-base"
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await api("demo", { role });
+                    window.location.assign("/dashboard");
+                  } catch (e) {
+                    setMessage((e as Error).message);
+                    setBusy(false);
+                  }
+                }}
+              >
+                Continue as {role}
+                <ArrowRight size={18} />
+              </Button>
+              {message && (
+                <p role="alert" className="text-destructive">
+                  {message}
+                </p>
+              )}
+              <p className="text-sm text-secondary">
+                Local demo. Changes are shared between demo sessions and kept
+                separate from real accounts.
+              </p>
+            </div>
+          ) : done ? (
             <Alert role="status">
               <CircleCheck />
               <AlertTitle>Lecturer request received</AlertTitle>
@@ -302,7 +339,7 @@ export function AccountPage({
               </Button>
             </form>
           )}
-          <p className="text-center mt-5 text-sm text-secondary">
+          <p hidden={demo} className="text-center mt-5 text-sm text-secondary">
             {register ? "Already have an account?" : "New to OpenLearn?"}{" "}
             <Link
               className="font-semibold text-primary hover:underline"

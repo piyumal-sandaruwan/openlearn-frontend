@@ -94,6 +94,7 @@ test("Anonymous and cross-origin requests are denied", async () => {
     "https://invalid.example",
   );
   await send(403, "logout", {}, admin, "");
+  await send(403, "demo", { role: "Lecturer" });
   assert.equal(
     (await fetch(origin + "/dashboard", { redirect: "manual" })).status,
     307,
@@ -283,6 +284,115 @@ test("Only admins can list and decide lecturer requests", async () => {
     (await (await send(200, "requests", list, admin)).json()).total,
     0,
   );
+});
+test("Builder ownership, private drafts, version conflicts, paid access and archive", async () => {
+  const draft = {
+    title: "Practical course",
+    category: "Design",
+    level: "Beginner",
+    photo: 1181675,
+    description: "Learn about visual layouts in depth.",
+    price: 500,
+    requirements: "",
+    modules: [
+      {
+        id: "ad7a107d-7454-49ef-a186-d107d9d84968",
+        title: "Typography",
+        outcome: "Use fonts",
+        body: "Private lecture content",
+        exercise: "Private assignment instructions",
+        minutes: 25,
+      },
+    ],
+  };
+  const create = { draft, slug: "", version: 0 };
+  await send(401, "publish", create);
+  for (const actor of [student, admin])
+    await send(403, "save-draft", create, actor);
+  await send(403, "publish", create, owner, "https://invalid.example");
+  for (const bad of [
+    { owner: "other" },
+    { price: -1 },
+    { photo: 0 },
+    { modules: [] },
+    { modules: [...draft.modules, ...draft.modules] },
+  ])
+    await send(
+      400,
+      "publish",
+      { ...create, draft: { ...draft, ...bad } },
+      owner,
+    );
+  const { slug, version } = await (
+    await send(200, "save-draft", create, owner)
+  ).json();
+  const ref = { slug, version };
+  const details = () =>
+    fetch(origin + "/courses/" + slug).then((r) => r.text());
+  const editor = (cookie) =>
+    fetch(origin + "/dashboard/lecturer/builder/" + slug, {
+      headers: { cookie },
+    }).then((r) => r.text());
+  assert.ok(!(await details()).includes(draft.title));
+  assert.ok((await editor(owner)).includes(draft.modules[0].body));
+  assert.ok(!(await editor(second)).includes(draft.modules[0].body));
+  await send(403, "save-draft", { ...ref, draft }, second);
+  await send(403, "delete-draft", ref, second);
+  await send(403, "publish", { ...ref, draft }, second);
+  await send(404, "enroll", { slug }, student);
+  await send(200, "publish", { ...ref, draft }, owner);
+  await send(409, "save-draft", { ...ref, draft }, owner);
+  const html = await details();
+  assert.ok(
+    html.includes(draft.title) &&
+      !html.includes(draft.modules[0].body) &&
+      !html.includes(draft.modules[0].exercise),
+  );
+  await send(403, "enroll", { slug }, student);
+  await send(403, "content", { slug }, student);
+  const purchase = { slug, ...recipient(account("one").email) };
+  await send(200, "grant", purchase, admin);
+  assert.match(
+    JSON.stringify(
+      await (await send(200, "content", { slug }, student)).json(),
+    ),
+    /Private lecture content/,
+  );
+  await send(
+    409,
+    "publish",
+    { slug, version: 2, draft: { ...draft, price: 0 } },
+    owner,
+  );
+  await send(409, "delete-draft", { slug, version: 2 }, owner);
+  await send(
+    200,
+    "save-draft",
+    { slug, version: 2, draft: { ...draft, title: "Not live yet" } },
+    owner,
+  );
+  assert.ok(!(await details()).includes("Not live yet"));
+  await send(403, "archive", { slug, version: 3 }, second);
+  await send(200, "archive", { slug, version: 3 }, owner);
+  assert.ok(!(await details()).includes(draft.title));
+  await send(200, "content", { slug }, student);
+  await send(404, "enroll", { slug }, other);
+  await send(200, "revoke", purchase, admin);
+  await send(404, "content", { slug }, student);
+  await send(
+    200,
+    "publish",
+    { slug, version: 4, draft: { ...draft, price: 0 } },
+    owner,
+  );
+  await send(200, "enroll", { slug }, student);
+  await send(200, "complete", { slug, index: 0 }, student);
+  await send(403, "restore", { slug, version: 5 }, second);
+  await send(200, "restore", { slug, version: 5 }, owner);
+  const disposable = await (
+    await send(200, "save-draft", create, owner)
+  ).json();
+  await send(200, "delete-draft", { slug: disposable.slug, version: 1 }, owner);
 });
 test("Rate limits, logout, idle and absolute expiry", async () => {
   for (let i = 0; i < 8; i++) await send(401, "login", account("unknown"));

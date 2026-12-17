@@ -11,6 +11,7 @@ import {
   Presentation,
   Search,
   Pencil,
+  Plus,
   X,
   ArrowUpRight,
   BookOpenText,
@@ -210,22 +211,30 @@ export function LecturerPanel({
           ) : (
             <h2 className="text-2xl">My courses</h2>
           )}
-          {!!courses.length && (
-            <div className="relative w-full sm:w-72">
-              <Search
-                className="absolute top-3 left-3 text-secondary"
-                size={17}
-              />
-              <Input
-                className="pl-10 h-10 bg-panel rounded-[10px]"
-                type="search"
-                aria-label="Search my courses"
-                placeholder="Search my courses"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </div>
-          )}
+          <div className="flex gap-3 items-center flex-wrap">
+            {!!courses.length && (
+              <div className="relative w-full sm:w-72">
+                <Search
+                  className="absolute top-3 left-3 text-secondary"
+                  size={17}
+                />
+                <Input
+                  className="pl-10 h-10 bg-panel rounded-[10px]"
+                  type="search"
+                  aria-label="Search my courses"
+                  placeholder="Search my courses"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+          <Button asChild>
+            <Link href="/dashboard/lecturer/builder/new">
+              <Plus size={17} />
+              Create course
+            </Link>
+          </Button>
         </div>
         {saved && (
           <p
@@ -241,8 +250,9 @@ export function LecturerPanel({
             <BookOpenText size={36} className="text-primary" />
             <h3>No assigned courses yet</h3>
             <p className="max-w-md text-secondary">
-              An OpenLearn administrator can assign courses to your lecturer
-              account. Share the account ID below when requesting an assignment.
+              Create your first course or ask an administrator to assign one to
+              your lecturer account. Share the account ID below when requesting
+              an assignment.
             </p>
             <Button asChild className="mt-3">
               <Link href="/#courses">Explore courses</Link>
@@ -279,12 +289,22 @@ export function LecturerPanel({
                   />
                   <div>
                     <p className="text-primary text-xs font-medium mb-1.5">
-                      {c.category}
+                      {c.category}{" "}
+                      {c.status && (
+                        <span className="ml-2 text-secondary">
+                          · {c.status}
+                          {c.unpublished ? " · Draft changes" : ""}
+                        </span>
+                      )}
                     </p>
                     <h3 className="text-lg leading-snug">
                       <Link
                         className="hover:text-primary"
-                        href={"/courses/" + c.slug}
+                        href={
+                          (c.status && c.status !== "Published"
+                            ? "/dashboard/lecturer/builder/"
+                            : "/courses/") + c.slug
+                        }
                       >
                         {c.title}
                         <ArrowUpRight
@@ -309,13 +329,22 @@ export function LecturerPanel({
                     />
                   </div>
                   <div className="sm:col-start-2 sm:row-start-2 sm:justify-self-end xl:col-start-auto xl:row-start-auto">
-                    <CourseEditor
-                      course={c}
-                      onSaved={() => {
-                        setSaved(c.title);
-                        router.refresh();
-                      }}
-                    />
+                    {c.status ? (
+                      <Button asChild variant="outline">
+                        <Link href={"/dashboard/lecturer/builder/" + c.slug}>
+                          <Pencil size={15} />
+                          Manage
+                        </Link>
+                      </Button>
+                    ) : (
+                      <CourseEditor
+                        course={c}
+                        onSaved={() => {
+                          setSaved(c.title);
+                          router.refresh();
+                        }}
+                      />
+                    )}
                   </div>
                 </Card>
               );

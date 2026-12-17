@@ -364,8 +364,13 @@ export function Dashboard({
                     </Dialog.Description>
                     {lesson.progress === lesson.assignments.length ? (
                       <ol className="list-decimal pl-5 space-y-4">
-                        {lesson.assignments.map((a) => (
-                          <li key={a}>{a}</li>
+                        {lesson.assignments.map((a, i) => (
+                          <li
+                            className="whitespace-pre-wrap break-words"
+                            key={i}
+                          >
+                            {a}
+                          </li>
                         ))}
                       </ol>
                     ) : (
@@ -373,7 +378,7 @@ export function Dashboard({
                         <h3 className="text-primary">
                           {lesson.course.modules[lesson.progress].title}
                         </h3>
-                        <p className="my-5">
+                        <p className="my-5 whitespace-pre-wrap break-words">
                           {lesson.assignments[lesson.progress]}
                         </p>
                         <Button

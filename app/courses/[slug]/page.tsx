@@ -5,7 +5,9 @@ import { catalog, enrolled } from "@/lib/server/catalog";
 type Props = { params: Promise<{ slug: string }> };
 async function getCourse({ params }: Props) {
   const { slug } = await params;
-  return catalog().find((c) => c.slug === slug) ?? notFound();
+  return (
+    catalog((await current())?.id).find((c) => c.slug === slug) ?? notFound()
+  );
 }
 export async function generateMetadata(props: Props) {
   const course = await getCourse(props);

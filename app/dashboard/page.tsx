@@ -16,7 +16,7 @@ export default async function Page() {
       accountId={user.id}
       name={user.name}
       role={user.role}
-      courses={student ? catalog() : []}
+      courses={student ? catalog(user.id) : []}
       records={student ? enrolled(user.id) : []}
     />
   );

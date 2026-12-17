@@ -81,7 +81,10 @@ function Enrollment({
               <Icon className="text-primary" size={19} />
               {
                 [
-                  c.lessons + " on-demand lessons",
+                  c.lessons +
+                    (c.lessons === 1
+                      ? " on-demand lesson"
+                      : " on-demand lessons"),
                   "Learn at your own pace",
                   "Certificate of completion",
                 ][i]
@@ -101,7 +104,8 @@ function Curriculum({ course: c }: { course: Course }) {
       <h2>Course curriculum</h2>
       <div className="flex justify-between items-center gap-2 my-4 text-sm text-secondary">
         <span>
-          {c.modules.length} modules · {c.lessons} lessons · {c.duration}
+          {c.modules.length} {c.modules.length === 1 ? "module" : "modules"} ·{" "}
+          {c.lessons} {c.lessons === 1 ? "lesson" : "lessons"} · {c.duration}
         </span>
         <button
           className="text-primary font-semibold shrink-0"
@@ -131,10 +135,12 @@ function Curriculum({ course: c }: { course: Course }) {
                   }
                   className="flex items-center gap-3 w-full text-left text-base bg-panel hover:bg-raised p-4 focus-visible:outline-offset-[-3px]"
                 >
-                  <span className="text-primary text-sm">0{i + 1}</span>
+                  <span className="text-primary text-sm">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
                   {m.title}
                   <span className="ml-auto text-secondary font-normal text-sm whitespace-nowrap">
-                    {count} lessons
+                    {count} {count === 1 ? "lesson" : "lessons"}
                   </span>
                   <ChevronDown
                     size={18}
@@ -194,11 +200,15 @@ export function CourseDetails({
               {c.description}
             </p>
             <div className="flex flex-wrap gap-x-6 gap-y-3 my-6 text-sm font-medium">
-              <span className="inline-flex gap-1.5 items-center">
-                <Star size={17} className="fill-amber-400 text-amber-400" />
-                {c.rating}{" "}
-                <span className="text-secondary">({c.reviews} reviews)</span>
-              </span>
+              {c.reviews > 0 ? (
+                <span className="inline-flex gap-1.5 items-center">
+                  <Star size={17} className="fill-amber-400 text-amber-400" />
+                  {c.rating}{" "}
+                  <span className="text-secondary">({c.reviews} reviews)</span>
+                </span>
+              ) : (
+                <span className="text-secondary">No reviews yet</span>
+              )}
               <span className="inline-flex gap-2 items-center">
                 <ChartNoAxesColumn size={18} className="text-primary" />
                 {c.level}
@@ -209,7 +219,7 @@ export function CourseDetails({
               </span>
               <span className="inline-flex gap-2 items-center">
                 <BookOpen size={18} className="text-primary" />
-                {c.lessons} lessons
+                {c.lessons} {c.lessons === 1 ? "lesson" : "lessons"}
               </span>
             </div>
             <div className="flex gap-3 items-center">
@@ -230,7 +240,10 @@ export function CourseDetails({
             <h2>What you’ll learn</h2>
             <ul className="grid sm:grid-cols-2 gap-5 mt-6">
               {c.modules.map((m) => (
-                <li className="flex gap-3 text-slate-200" key={m.title}>
+                <li
+                  className="flex gap-3 text-slate-200 break-words min-w-0"
+                  key={m.title}
+                >
                   <CircleCheck
                     size={20}
                     className="text-primary shrink-0 mt-0.5"
@@ -248,8 +261,9 @@ export function CourseDetails({
                 <div>
                   <h3>Completion certificate</h3>
                   <p className="mt-2 text-secondary">
-                    Complete all {c.lessons} lessons and pass the required
-                    assessments to earn your OpenLearn certificate.
+                    Complete all {c.lessons}{" "}
+                    {c.lessons === 1 ? "lesson" : "lessons"} and pass the
+                    required assessments to earn your OpenLearn certificate.
                   </p>
                 </div>
               </div>

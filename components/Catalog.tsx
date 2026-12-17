@@ -23,10 +23,15 @@ export function CourseCard({ course: c }: { course: Course }) {
       <span className="flex flex-col grow w-full p-5 text-sm text-secondary">
         <span className="flex justify-between items-center text-xs font-medium">
           <span>{c.level}</span>
-          <span className="flex items-center gap-1">
-            <Star size={15} className="fill-amber-400 text-amber-400" />
-            <strong className="text-slate-50">{c.rating}</strong> ({c.reviews})
-          </span>
+          {c.reviews > 0 ? (
+            <span className="flex items-center gap-1">
+              <Star size={15} className="fill-amber-400 text-amber-400" />
+              <strong className="text-slate-50">{c.rating}</strong> ({c.reviews}
+              )
+            </span>
+          ) : (
+            <span className="text-secondary">No reviews yet</span>
+          )}
         </span>
         <strong className="text-lg leading-snug tracking-tight text-slate-50 mt-3 mb-2">
           {c.title}
@@ -36,7 +41,7 @@ export function CourseCard({ course: c }: { course: Course }) {
           <Clock size={15} />
           {c.duration}
           <BookOpen size={15} className="ml-2" />
-          {c.lessons} lessons
+          {c.lessons} {c.lessons === 1 ? "lesson" : "lessons"}
         </span>
         <strong className="border-t mt-4 pt-4 text-primary text-base">
           {price(c)}

@@ -1,8 +1,11 @@
+import { authoredStats } from "./builder";
 import "server-only";
 import { courses } from "../courses";
 import { db, type Actor } from "./store";
 
 export interface TeachingCourse {
+  status?: "Draft" | "Published" | "Archived";
+  unpublished?: boolean;
   slug: string;
   title: string;
   photo: number;
@@ -55,7 +58,10 @@ GROUP BY c.slug,c.description,e.paid,e.progress
     }
     result.set(c.slug, stats);
   }
-  return [...result.values()].sort(
-    (a, b) => b.enrollments - a.enrollments || a.title.localeCompare(b.title),
-  );
+  return [
+    ...authoredStats(actor),
+    ...[...result.values()].sort(
+      (a, b) => b.enrollments - a.enrollments || a.title.localeCompare(b.title),
+    ),
+  ];
 }

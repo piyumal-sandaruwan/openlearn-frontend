@@ -10,10 +10,15 @@ export type Actor = {
   name: string;
   role: "Student" | "Lecturer" | "Admin" | "Pending";
 };
+export const localDemo =
+  process.env.OPENLEARN_LOCAL_DEMO === "1" &&
+  process.env.OPENLEARN_ORIGIN === "http://127.0.0.1:3102";
 let connection: InstanceType<typeof Database> | undefined;
 export function db() {
   if (connection) return connection;
-  const dir = process.env.OPENLEARN_DATA_DIR || ".data";
+  const dir = localDemo
+    ? ".data/demo"
+    : process.env.OPENLEARN_DATA_DIR || ".data";
   mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true, mode: 0o700 });
   const d = new Database(
     resolve(/* turbopackIgnore: true */ dir, "openlearn.sqlite"),
@@ -26,6 +31,8 @@ CREATE TABLE IF NOT EXISTS lecturer_reviews(uid TEXT PRIMARY KEY REFERENCES user
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL,idle INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS by_user ON sessions(uid);
 CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,until INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS authored(slug TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id),version INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('Draft','Published','Archived')),draft TEXT NOT NULL,live TEXT,summary TEXT,price INTEGER,updated INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS authored_owner ON authored(owner);
 CREATE TABLE IF NOT EXISTS courses(slug TEXT PRIMARY KEY, owner TEXT REFERENCES users(id), description TEXT);
 CREATE TABLE IF NOT EXISTS enrollments(uid TEXT REFERENCES users(id),slug TEXT,paid INTEGER NOT NULL DEFAULT 0,progress INTEGER NOT NULL DEFAULT 0,updated INTEGER NOT NULL,PRIMARY KEY(uid,slug));
 `);
@@ -73,7 +80,11 @@ export async function derive(password: string, stored?: string) {
 }
 export const secure =
   process.env.OPENLEARN_ORIGIN?.startsWith("https://") ?? false;
-export const cookieName = secure ? "__Host-openlearn" : "ol-local";
+export const cookieName = localDemo
+  ? "ol-demo"
+  : secure
+    ? "__Host-openlearn"
+    : "ol-local";
 export const lifetime = 8 * 3600;
 export const cookieOptions = {
   httpOnly: true,
