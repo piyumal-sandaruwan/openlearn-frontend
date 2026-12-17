@@ -246,6 +246,44 @@ test("Entitlements, progress isolation and revocation", async () => {
   await send(200, "content", { slug: free }, student);
   await send(403, "content", { slug: free }, other);
 });
+test("Only admins can list and decide lecturer requests", async () => {
+  const list = { status: "Pending", search: "", page: 0 };
+  const applicant = account("newrequest", "Lecturer");
+  const { accountId } = await (
+    await send(200, "register", { ...applicant, name: "New Request" })
+  ).json();
+  const target = { accountId, email: applicant.email };
+  for (const token of ["", student, owner]) {
+    await send(token ? 403 : 401, "requests", list, token);
+    await send(token ? 403 : 401, "decline", target, token);
+  }
+  const res = await send(200, "requests", list, admin);
+  assert.match(res.headers.get("cache-control"), /no-store/);
+  assert.deepEqual((await res.json()).items, [
+    { ...target, name: "New Request", reviewed: null },
+  ]);
+  await send(409, "decline", { ...target, email: "wrong@example.org" }, admin);
+  await send(200, "decline", target, admin);
+  await send(409, "approve", target, admin);
+  await send(403, "login", applicant);
+  assert.equal(
+    (
+      await (
+        await send(
+          200,
+          "requests",
+          { ...list, status: "Declined", search: "newrequest" },
+          admin,
+        )
+      ).json()
+    ).total,
+    1,
+  );
+  assert.equal(
+    (await (await send(200, "requests", list, admin)).json()).total,
+    0,
+  );
+});
 test("Rate limits, logout, idle and absolute expiry", async () => {
   for (let i = 0; i < 8; i++) await send(401, "login", account("unknown"));
   await send(429, "login", account("unknown"));

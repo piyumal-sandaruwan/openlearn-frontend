@@ -102,7 +102,16 @@ async function auth(action: string, data: unknown, previous: string) {
     )
       return error(401, "Check your email, password and account type.");
     if (row.role === "Pending")
-      return error(403, "Your lecturer request is awaiting approval.");
+      return error(
+        403,
+        db()
+          .prepare(
+            "SELECT 1 FROM lecturer_reviews WHERE uid=? AND decision='Declined'",
+          )
+          .get(row.id)
+          ? "Your lecturer request was declined. Contact OpenLearn for assistance."
+          : "Your lecturer request is awaiting approval.",
+      );
     id = row.id;
   }
   if (action === "register" && role === "Lecturer")
@@ -114,17 +123,89 @@ async function auth(action: string, data: unknown, previous: string) {
   });
   return response;
 }
-function admin(action: string, data: unknown) {
-  if (action === "approve") {
-    const result = z.strictObject(recipient).safeParse(data);
-    if (!result.success) return invalid();
-    return db()
+function admin(action: string, data: unknown, reviewer: string) {
+  if (action === "requests") {
+    const parsed = z
+      .strictObject({
+        page: z.number().int().min(0).max(100000),
+        status: z.enum(["Pending", "Approved", "Declined"]),
+        search: z.string().trim().max(254),
+      })
+      .safeParse(data);
+    if (!parsed.success) return invalid();
+    const { page, status, search } = parsed.data;
+    const view =
+      " FROM users u LEFT JOIN lecturer_reviews r ON r.uid=u.id WHERE u.role IN ('Pending','Lecturer')";
+    const state =
+      "CASE WHEN u.role='Lecturer' THEN 'Approved' WHEN r.decision='Declined' THEN 'Declined' ELSE 'Pending' END";
+    const totals = db()
       .prepare(
-        "UPDATE users SET role='Lecturer' WHERE email=? AND id=? AND role='Pending'",
+        "SELECT " +
+          state +
+          " AS status, count(*) AS n" +
+          view +
+          " GROUP BY status",
       )
-      .run(result.data.email, result.data.accountId).changes
+      .all() as { status: string; n: number }[];
+    const where =
+      view +
+      " AND " +
+      state +
+      "=? AND instr(lower(u.name || ' ' || u.email || ' ' || u.id),lower(?))>0";
+    const total = db()
+      .prepare("SELECT count(*) AS n" + where)
+      .get(status, search) as { n: number };
+    const rows = db()
+      .prepare(
+        "SELECT u.id,u.email,u.name,r.reviewed" +
+          where +
+          " ORDER BY coalesce(r.reviewed,0) DESC,u.rowid DESC LIMIT 20 OFFSET ?",
+      )
+      .all(status, search, page * 20) as {
+      id: string;
+      name: string;
+      email: string;
+      reviewed: number | null;
+    }[];
+    return send({
+      counts: Object.fromEntries(totals.map((t) => [t.status, t.n])),
+      total: total.n,
+      items: rows.map(({ id, email, name, reviewed }) => ({
+        accountId: id,
+        email,
+        name,
+        reviewed,
+      })),
+    });
+  }
+  if (action === "approve" || action === "decline") {
+    const parsed = z.strictObject(recipient).safeParse(data);
+    if (!parsed.success) return invalid();
+    const { email, accountId } = parsed.data;
+    const decide = db().transaction(() => {
+      const result = db()
+        .prepare(
+          "INSERT OR IGNORE INTO lecturer_reviews(uid,reviewer,decision,reviewed) SELECT id,?,?,? FROM users WHERE id=? AND email=? AND role='Pending'",
+        )
+        .run(
+          reviewer,
+          action === "approve" ? "Approved" : "Declined",
+          Date.now(),
+          accountId,
+          email,
+        );
+      if (!result.changes) return false;
+      if (action === "approve")
+        db()
+          .prepare(
+            "UPDATE users SET role='Lecturer' WHERE id=? AND role='Pending'",
+          )
+          .run(accountId);
+      return true;
+    });
+    return decide()
       ? send({ ok: true })
-      : invalid();
+      : error(409, "This request is no longer pending. Refresh the list.");
   }
   const parsed = manage.safeParse(data);
   if (!parsed.success) return invalid();
@@ -183,8 +264,12 @@ async function handle(req: NextRequest, action: string) {
     return response;
   }
   if (!limit("user:" + user.id, 120, 60)) return slow();
-  if (["approve", "assign", "grant", "revoke"].includes(action))
-    return user.role === "Admin" ? admin(action, data) : forbidden();
+  if (
+    ["requests", "approve", "decline", "assign", "grant", "revoke"].includes(
+      action,
+    )
+  )
+    return user.role === "Admin" ? admin(action, data, user.id) : forbidden();
   if (action === "edit") {
     if (user.role !== "Lecturer") return forbidden();
     const parsed = target

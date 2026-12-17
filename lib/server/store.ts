@@ -22,6 +22,7 @@ export function db() {
 PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('Student','Pending','Lecturer','Admin')));
+CREATE TABLE IF NOT EXISTS lecturer_reviews(uid TEXT PRIMARY KEY REFERENCES users(id),reviewer TEXT NOT NULL REFERENCES users(id),decision TEXT NOT NULL CHECK(decision IN ('Approved','Declined')),reviewed INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL,idle INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS by_user ON sessions(uid);
 CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,until INTEGER NOT NULL);

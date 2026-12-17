@@ -12,14 +12,15 @@ Use OPENLEARN_DATA_DIR for an absolute private persistent directory outside the 
 
 Create the first administrator locally on the trusted host using node scripts/admin.mjs operator@example.org with the password supplied on standard input from a secure secret source. Use the same OPENLEARN_DATA_DIR as the server. This tool reads the process environment directly. It refuses to promote existing accounts. There are no default passwords. Keep administrative logins separate from student and lecturer browsing.
 
-All API operations use JSON POST to /api/<action> with the correct Origin and session cookie. Administration stays API-only. Approved lecturers sign in at /sign-in?role=lecturer and use /dashboard/lecturer. The server checks the session and role on every dashboard request. The query restricts results to the current owner and groups progress before returning counts. No student roster or practice content is sent to the lecturer. Small cohorts may still reveal individual progress by inference. For a trusted administrative client, log in with email, password and role Admin. Keep the returned cookie private and call logout with an empty object when finished.
+All API operations use JSON POST to /api/<action> with the correct Origin and session cookie. The separate OpenLearn Admin app handles lecturer request reviews. Other administrative features remain API-only. Approved lecturers sign in at /sign-in?role=lecturer and use /dashboard/lecturer. The server checks the session and role on every dashboard request. The query restricts results to the current owner and groups progress before returning counts. No student roster or practice content is sent to the lecturer. Small cohorts may still reveal individual progress by inference. For a trusted administrative client, log in with email, password and role Admin. Keep the returned cookie private and call logout with an empty object when finished.
 
 | Action | Permission | JSON fields |
 | --- | --- | --- |
 | register | Public | name, email, password, role Student or Lecturer |
 | login | Public | email, password, role Student, Lecturer or Admin |
 | logout | Current session | Empty object |
-| approve | Admin, pending lecturer only | email, accountId |
+| requests | Admin | status (Pending, Approved or Declined), search, page (zero based) |
+| approve or decline | Admin, pending lecturer only | email, accountId |
 | assign | Admin, approved lecturer only | email, accountId, slug |
 | grant | Admin, paid course and student only | email, accountId, slug |
 | revoke | Admin, student only | email, accountId, slug |
@@ -29,6 +30,8 @@ All API operations use JSON POST to /api/<action> with the correct Origin and se
 | complete | Same access as content, next practice module only | slug, index starting at 0 |
 
 The lecturer editor sends the original description to prevent a stale edit from overwriting a newer change. An ownership change prevents future reads and edits. A page already open can retain its earlier snapshot until refreshed. Only the public description is editable. The dashboard reports current enrollment records and practice completion, not revenue or certificates.
+
+Review decisions are recorded in lecturer_reviews with reviewer ID and timestamp. Declined accounts retain a blocked Pending role with a final Declined decision. Reopening a decision is outside this UI. Run scripts/create-admin.ps1 in PowerShell for interactive administrator setup. Use a separate host for the dashboard and verify identity outside the application.
 
 Before approvals, ownership changes or paid grants, independently verify the identity and account ID against an authoritative organization record. Students can find their ID at the bottom of the dashboard. Pending lecturers see a request ID on registration. Confirm actual payment separately before granting access. Neither email nor ID proves identity or payment. Course ownership starts unassigned. Public lecturer names are illustrative catalog data and never establish ownership. Granting access creates the enrollment. Revocation removes it and resets progress.
 
