@@ -7,3 +7,5 @@ Keep the page within 1280px with 5% side gutters. Use 4px spacing increments, 10
 Course cards use one column below 640px, two from 640px and four from 1024px. Switch to compact navigation below 1280px. Keep keyboard focus visible and use text alongside ratings and metadata.
 
 
+
+Account pages use a two-column layout from 1024px, with a compact logo header below that width. Use the shadcn/ui radio group for role selection, labeled inputs for account fields and inline errors linked to each field.

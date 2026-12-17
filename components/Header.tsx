@@ -78,12 +78,11 @@ export function CourseSearch({ query, search, submit }: SearchProps) {
 }
 export function Navbar({
   select,
-  auth,
+
   query,
   search,
   submit,
-}: FilterProps &
-  SearchProps & { auth: (role: "Student" | "Sign In") => void }) {
+}: FilterProps & SearchProps) {
   const [open, set] = useState(false);
   return (
     <header className="sticky top-0 z-30 bg-canvas border-b">
@@ -122,15 +121,11 @@ export function Navbar({
           <CourseSearch {...{ query, search, submit }} />
         </div>
         <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            className="hidden sm:flex px-2"
-            onClick={() => auth("Sign In")}
-          >
-            Sign In
+          <Button variant="ghost" className="hidden sm:flex px-2" asChild>
+            <Link href="/sign-in">Sign In</Link>
           </Button>
-          <Button className="h-10 px-4" onClick={() => auth("Student")}>
-            Get Started
+          <Button className="h-10 px-4" asChild>
+            <Link href="/register">Get Started</Link>
           </Button>
           <button
             className="xl:hidden"
@@ -178,15 +173,7 @@ export function Navbar({
           <Link onClick={() => set(false)} href="/#teach">
             Become a Lecturer
           </Link>
-          <button
-            className="text-left"
-            onClick={() => {
-              set(false);
-              auth("Sign In");
-            }}
-          >
-            Sign In
-          </button>
+          <Link href="/sign-in">Sign In</Link>
         </nav>
       )}
     </header>

@@ -12,63 +12,7 @@ import {
   Footer,
   info,
 } from "@/components/Sections";
-import { Button } from "@/components/ui/button";
 import { Category, Course, courses } from "@/lib/courses";
-type Role = "Student" | "Lecturer" | "Sign In";
-function AuthDialog({ initial }: { initial: Role }) {
-  const [role, setRole] = useState(initial);
-  const [done, setDone] = useState(false);
-  return (
-    <form
-      className="grid gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setDone(true);
-      }}
-    >
-      <p>Preview only. Use sample details. Nothing is submitted or saved.</p>
-      {role !== "Sign In" && (
-        <fieldset>
-          <legend>Choose a role</legend>
-          {(["Student", "Lecturer"] as const).map((r) => (
-            <label key={r} className="mr-6 inline-flex gap-2 py-2">
-              <input
-                type="radio"
-                checked={role === r}
-                onChange={() => setRole(r)}
-              />
-              {r}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <label>
-        Email
-        <input
-          type="email"
-          autoComplete="off"
-          required
-          className="block border rounded-lg p-3 w-full"
-        />
-      </label>
-      <label>
-        Password
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          className="block border rounded-lg p-3 w-full"
-        />
-      </label>
-      <Button>{role === "Sign In" ? role : "Create Account"}</Button>
-      {done && (
-        <p role="status">
-          Preview complete. Accounts are unavailable in this demo.
-        </p>
-      )}
-    </form>
-  );
-}
 export default function Site({
   course,
   initialQuery = "",
@@ -81,7 +25,7 @@ export default function Site({
   const [active, filter] = useState<Category | "All">(initialCategory);
   const [query, setQuery] = useState(initialQuery);
   const [all, setAll] = useState(false);
-  const [modal, show] = useState<Role | keyof typeof info | null>(null);
+  const [modal, show] = useState<keyof typeof info | null>(null);
   function scroll() {
     document.getElementById("courses")?.scrollIntoView();
   }
@@ -123,7 +67,6 @@ export default function Site({
                 )
             : undefined
         }
-        auth={show}
       />
       {course ? (
         <CourseDetails course={course} />
@@ -143,7 +86,7 @@ export default function Site({
           />
           <HowItWorks />
           <CertificationSection />
-          <LecturerCTA join={() => show("Lecturer")} />
+          <LecturerCTA />
         </main>
       )}
       <Footer show={show} />
@@ -167,17 +110,9 @@ export default function Site({
                 <X />
               </Dialog.Close>
               <Dialog.Title className="text-2xl font-bold mb-5 pr-7">
-                {modal === "Student" || modal === "Lecturer"
-                  ? "Get Started"
-                  : modal}
+                {modal}
               </Dialog.Title>
-              {modal === "Student" ||
-              modal === "Lecturer" ||
-              modal === "Sign In" ? (
-                <AuthDialog initial={modal} />
-              ) : (
-                info[modal]
-              )}
+              {info[modal]}
             </Dialog.Content>
           </Dialog.Portal>
         )}

@@ -1,5 +1,13 @@
 @import "tailwindcss";
 @theme {
+  --color-input: #354562;
+  --color-ring: var(--color-primary);
+  --color-muted-foreground: #94a8c5;
+  --color-destructive: #fda4af;
+  --color-foreground: #f8fafc;
+  --color-primary-foreground: #020617;
+  --color-card: var(--color-panel);
+  --color-card-foreground: #f8fafc;
   --color-primary: #60a5ff;
   --color-action: #2463ea;
   --color-canvas: #020617;

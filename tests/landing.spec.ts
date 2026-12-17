@@ -23,7 +23,9 @@ for (const width of [1440, 768, 375])
       page.getByRole("heading", { name: "Business Strategy Essentials" }),
     ).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await page.locator("aside img").evaluate((img) => (img as HTMLImageElement).decode());
+    await page
+      .locator("aside img")
+      .evaluate((img) => (img as HTMLImageElement).decode());
     await page.screenshot({ path: "test-results/course-" + width + ".jpg" });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -43,16 +45,56 @@ for (const width of [1440, 768, 375])
     await input.fill("figma");
     await input.press("Enter");
     await expect(cards).toHaveCount(1);
-    await click("Get Started");
-    await page.getByLabel("Lecturer", { exact: true }).check();
-    await click("Close");
+    const follow = (name: string) =>
+      page.getByRole("link", { name, exact: true }).first().click();
+    await follow("Get Started");
+    await expect(
+      page.getByRole("heading", { name: "Create your account" }),
+    ).toBeVisible();
+    const role = (name: string) => page.getByRole("radio", { name });
+    await expect(role("Student")).toBeChecked();
+    await role("Lecturer").click();
+    await follow("Sign in");
+    await expect(role("Lecturer")).toBeChecked();
+    await page.goto(process.env.TEST_URL || "http://localhost:3100");
     if (width < 640) await click("Toggle navigation");
-    await click("Sign In");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await click("Close");
+    await follow("Sign In");
+    await expect(role("Student")).toBeChecked();
+    for (const mode of ["sign-in", "register"]) {
+      const register = mode === "register";
+      const submit = () => click(register ? "Create account" : "Sign in");
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({
+        path: "test-results/" + mode + width + ".jpg",
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      await submit();
+      await expect(
+        page.getByText("Enter a valid email address."),
+      ).toBeVisible();
+      if (register) await page.locator("#fullName").fill("Test Student");
+      await page.locator("#email").fill("sample@example.org");
+      await page.locator("#password").fill("sample123");
+      await click("Show password");
+      await expect(page.locator("#password")).toHaveAttribute("type", "text");
+      await click("Hide password");
+      if (register) {
+        await submit();
+        await expect(page.getByText("Passwords do not match.")).toBeVisible();
+        await page.locator("#confirm").fill("sample123");
+      }
+      await submit();
+      await expect(page.getByText(/preview complete/)).toBeVisible();
+      await click("Back to form");
+      await expect(page.locator("#password")).toHaveValue("");
+      if (!register) await follow("Create an account");
+    }
+    await follow(width < 1024 ? "Home" : "Back to home");
     if (width < 1280) await click("Toggle navigation");
     await page.getByRole("navigation").getByText("Become a Lecturer").click();
-    await click("Become a Lecturer");
-    await expect(page.getByLabel("Lecturer", { exact: true })).toBeChecked();
+    await page.locator("#teach a").click();
+    await expect(role("Lecturer")).toBeChecked();
   });
-

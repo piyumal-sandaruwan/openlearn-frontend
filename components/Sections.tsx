@@ -85,7 +85,7 @@ export function CertificationSection() {
     </section>
   );
 }
-export function LecturerCTA({ join }: { join: () => void }) {
+export function LecturerCTA() {
   return (
     <section
       id="teach"
@@ -96,7 +96,9 @@ export function LecturerCTA({ join }: { join: () => void }) {
         Turn your professional experience into practical courses for OpenLearn
         students.
       </p>
-      <Button onClick={join}>Become a Lecturer</Button>
+      <Button asChild>
+        <Link href="/register?role=lecturer">Become a Lecturer</Link>
+      </Button>
     </section>
   );
 }
