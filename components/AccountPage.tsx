@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -11,7 +12,6 @@ import {
   Mail,
   LockKeyhole,
   UserRound,
-  Info,
   CircleCheck,
 } from "lucide-react";
 import { Logo } from "./Header";
@@ -95,7 +95,7 @@ function AccountField({
       ) : (
         hint && (
           <p id="password-hint" className="text-xs text-secondary">
-            Use at least 8 characters.
+            Use at least 15 characters.
           </p>
         )
       )}
@@ -111,12 +111,14 @@ export function AccountPage({
 }) {
   const [role, setRole] = useState(lecturer ? "Lecturer" : "Student");
   const [errors, setErrors] = useState<Errors>({});
-  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [done, setDone] = useState("");
   const teaching = role === "Lecturer";
   const other =
     (register ? "/sign-in" : "/register") + (teaching ? "?role=lecturer" : "");
   const action = register ? "Create account" : "Sign in";
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const input = (id: Field) =>
@@ -128,8 +130,8 @@ export function AccountPage({
       invalid.email = "Enter a valid email address.";
     const password = input("password").value;
     if (!password) invalid.password = "Enter your password.";
-    else if (register && password.length < 8)
-      invalid.password = "Use at least 8 characters.";
+    else if (register && Array.from(password.trim()).length < 15)
+      invalid.password = "Use at least 15 characters.";
     if (register && input("confirm").value !== password)
       invalid.confirm = "Passwords do not match.";
     setErrors(invalid);
@@ -138,8 +140,29 @@ export function AccountPage({
       input(first).focus();
       return;
     }
-    form.reset();
-    setDone(true);
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await api<{ pending?: boolean; accountId: string }>(
+        register ? "register" : "login",
+        {
+          email: input("email").value,
+          password,
+          role,
+          ...(register ? { name: input("fullName").value } : {}),
+        },
+      );
+      form.reset();
+      if (!result.pending) {
+        window.location.assign("/dashboard");
+        return;
+      }
+      setDone(result.accountId);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <main className="min-h-dvh grid grid-rows-[auto_1fr] lg:grid-rows-1 lg:grid-cols-[46%_54%]">
@@ -188,11 +211,13 @@ export function AccountPage({
               : "Sign in to your OpenLearn account."}
           </p>
           <RadioGroup
+            disabled={busy}
             aria-label="Account type"
             value={role}
             onValueChange={(r) => {
               setRole(r);
-              setDone(false);
+              setMessage("");
+              setDone("");
               setErrors({});
             }}
             className="grid-cols-2 mt-6 mb-6 gap-3"
@@ -218,18 +243,15 @@ export function AccountPage({
           {done ? (
             <Alert role="status">
               <CircleCheck />
-              <AlertTitle>
-                {role} {register ? "registration" : "sign-in"} preview complete
-              </AlertTitle>
+              <AlertTitle>Lecturer request received</AlertTitle>
               <AlertDescription>
-                No information was sent or saved.{" "}
-                {register
-                  ? "No account was created."
-                  : "You’re still signed out."}
+                An administrator must approve your account before you can sign
+                in. Keep this request ID for verification.{" "}
+                <code className="break-all">{done}</code>
                 <Button
                   variant="outline"
                   className="mt-4"
-                  onClick={() => setDone(false)}
+                  onClick={() => setDone("")}
                 >
                   Back to form
                 </Button>
@@ -260,7 +282,21 @@ export function AccountPage({
                     error={errors[id]}
                   />
                 ))}
-              <Button type="submit" className="w-full mt-1 h-12 text-base">
+              {message && (
+                <p className="text-destructive text-sm" role="alert">
+                  {message}
+                </p>
+              )}
+              {register && teaching && (
+                <p className="text-secondary text-sm">
+                  Lecturer accounts require approval.
+                </p>
+              )}
+              <Button
+                disabled={busy}
+                type="submit"
+                className="w-full mt-1 h-12 text-base"
+              >
                 {action}
                 <ArrowRight size={18} />
               </Button>
@@ -275,12 +311,6 @@ export function AccountPage({
               {register ? "Sign in" : "Create an account"}
             </Link>
           </p>
-          {!done && (
-            <p className="flex items-start justify-center gap-2 text-[13px] text-muted-foreground border-t pt-4 mt-6">
-              <Info className="shrink-0 mt-0.5" size={15} />
-              Preview only. Use sample details. Nothing is sent or saved.
-            </p>
-          )}
         </div>
       </section>
     </main>

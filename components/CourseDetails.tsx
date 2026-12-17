@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { Dialog } from "radix-ui";
+import { api } from "@/lib/api";
 import {
   ArrowRight,
   BookOpen,
@@ -14,13 +14,21 @@ import {
   Medal,
   MonitorPlay,
   Star,
-  X,
 } from "lucide-react";
 import { Course } from "@/lib/courses";
 import { price } from "./Catalog";
 import { Button } from "./ui/button";
 
-function Enrollment({ course: c }: { course: Course }) {
+function Enrollment({
+  course: c,
+  access,
+  student,
+}: {
+  course: Course;
+  access: boolean;
+  student: boolean;
+}) {
+  const [error, setError] = useState("");
   return (
     <aside className="lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 self-start rounded-xl overflow-hidden border bg-panel">
       <Image
@@ -34,40 +42,39 @@ function Enrollment({ course: c }: { course: Course }) {
       />
       <div className="p-6">
         <p className="text-3xl font-bold tracking-tight">{price(c)}</p>
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <Button className="w-full my-5 text-base h-12">
-              {c.price ? "Enroll now" : "Enroll for free"}
-              <ArrowRight size={18} />
+        <div className="my-5">
+          {access ? (
+            <Button asChild className="w-full">
+              <Link href="/dashboard">
+                Open dashboard <ArrowRight size={18} />
+              </Link>
             </Button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 bg-slate-950/80 z-40" />
-            <Dialog.Content className="fixed left-1/2 top-1/2 -translate-1/2 z-50 bg-panel border rounded-xl p-7 w-[min(92%,450px)]">
-              <Dialog.Title className="text-xl font-bold">
-                Enrollment preview
-              </Dialog.Title>
-              <Dialog.Close
-                className="absolute right-5 top-7"
-                aria-label="Close"
-              >
-                <X />
-              </Dialog.Close>
-              <p className="my-4">
-                {c.title} · {price(c)}
-              </p>
-              <Dialog.Description className="text-secondary">
-                Enrollment is unavailable in this preview. No account or payment
-                is required to explore the syllabus.
-              </Dialog.Description>
-              <Dialog.Close asChild>
-                <Button asChild className="mt-6">
-                  <Link href="#curriculum">View curriculum</Link>
-                </Button>
-              </Dialog.Close>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+          ) : c.price ? (
+            <p className="text-secondary text-sm">
+              Paid access requires confirmation by OpenLearn. Sign in to view
+              courses granted to you.
+            </p>
+          ) : student ? (
+            <Button
+              className="w-full"
+              onClick={async () => {
+                try {
+                  await api("enroll", { slug: c.slug });
+                  window.location.assign("/dashboard");
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            >
+              Enroll for free
+            </Button>
+          ) : (
+            <Button className="w-full" asChild>
+              <Link href="/sign-in">Sign in to enroll</Link>
+            </Button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </div>
         <ul className="grid gap-4 text-sm text-secondary border-t pt-5">
           {[MonitorPlay, Clock, Medal].map((Icon, i) => (
             <li key={i} className="flex items-center gap-3">
@@ -141,7 +148,8 @@ function Curriculum({ course: c }: { course: Course }) {
                 className="p-5 text-secondary"
               >
                 <p className="font-medium text-white mb-2">{m.outcome}</p>
-                Practice assignment — {m.exercise}
+                Practice assignments are available in your dashboard after
+                enrollment.
               </div>
             </div>
           );
@@ -150,7 +158,15 @@ function Curriculum({ course: c }: { course: Course }) {
     </section>
   );
 }
-export function CourseDetails({ course: c }: { course: Course }) {
+export function CourseDetails({
+  course: c,
+  access,
+  student,
+}: {
+  course: Course;
+  access: boolean;
+  student: boolean;
+}) {
   return (
     <main className="border-b">
       <div className="wrap py-8 lg:pb-20">
@@ -209,7 +225,7 @@ export function CourseDetails({ course: c }: { course: Course }) {
               </div>
             </div>
           </section>
-          <Enrollment course={c} />
+          <Enrollment course={c} access={access} student={student} />
           <div>
             <h2>What you’ll learn</h2>
             <ul className="grid sm:grid-cols-2 gap-5 mt-6">

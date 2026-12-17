@@ -107,9 +107,9 @@ export const info = {
     "OpenLearn is an online learning platform offering practical, self-paced courses and completion certificates.",
   Contact: "Contact channels will be published when OpenLearn launches.",
   "Privacy Policy":
-    "This preview keeps search and form input in memory only. No accounts are created.",
+    "OpenLearn stores your name, email, password hash, enrollment records and progress. Session cookies keep you signed in.",
   "Terms and Conditions":
-    "This is a preview. Courses, prices and certificates are illustrative. Enrollment is unavailable.",
+    "Course materials are for enrolled students. Prices and sample certificates are illustrative. Payments are not processed here.",
   "Social media": "OpenLearn social profiles will be available at launch.",
 };
 export function Footer({ show }: { show: (key: keyof typeof info) => void }) {

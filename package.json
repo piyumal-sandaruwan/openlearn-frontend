@@ -6,7 +6,8 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "start": "next start"
+    "start": "next start",
+    "test:security": "node --test --test-concurrency=1 security/access.mjs"
   },
   "keywords": [],
   "author": "",
@@ -16,13 +17,16 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "geist": "^1.10.0",
+    "libsql": "0.5.29",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "radix-ui": "^1.9.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.3"
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

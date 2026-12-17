@@ -26,7 +26,6 @@ export interface Course {
 interface CourseModule {
   title: string;
   outcome: string;
-  exercise: string;
 }
 function course(
   title: string,
@@ -77,22 +76,18 @@ export const courses = [
     {
       title: "React components and state",
       outcome: "Build reusable React components",
-      exercise: "Share task state between a form and list.",
     },
     {
       title: "Node.js routes",
       outcome: "Design a REST API with Node.js",
-      exercise: "Validate requests to create and update tasks.",
     },
     {
       title: "Database queries",
       outcome: "Store and retrieve data with SQL",
-      exercise: "Join users and tasks to filter results by owner.",
     },
     {
       title: "Testing and deployment",
       outcome: "Test and deploy a working application",
-      exercise: "Run integration tests and publish the client and API.",
     },
   ),
   course(
@@ -111,17 +106,14 @@ export const courses = [
     {
       title: "How models generate text",
       outcome: "Explain how models generate text",
-      exercise: "Compare several responses to an identical request.",
     },
     {
       title: "Prompt design",
       outcome: "Write clear prompts",
-      exercise: "Specify the audience, format and examples for a draft.",
     },
     {
       title: "Checking outputs and bias",
       outcome: "Identify bias and unsupported claims",
-      exercise: "Check generated facts against sources and edit the output.",
     },
   ),
   course(
@@ -140,17 +132,14 @@ export const courses = [
     {
       title: "Customer needs",
       outcome: "Identify customer needs",
-      exercise: "Group interview notes into recurring problems.",
     },
     {
       title: "Competitive positioning",
       outcome: "Define a competitive advantage",
-      exercise: "Map competitors by price and customer value.",
     },
     {
       title: "Choosing success metrics",
       outcome: "Set measurable goals",
-      exercise: "Build a scorecard with quarterly targets.",
     },
   ),
   course(
@@ -169,22 +158,18 @@ export const courses = [
     {
       title: "User journeys",
       outcome: "Map a customer journey",
-      exercise: "Trace the steps to confirm an appointment.",
     },
     {
       title: "Wireframes and components",
       outcome: "Create reusable components",
-      exercise: "Design form fields and buttons with state variants.",
     },
     {
       title: "Interactive prototypes",
       outcome: "Prototype a booking flow",
-      exercise: "Connect screens for selecting a time slot.",
     },
     {
       title: "Usability testing",
       outcome: "Run a usability test",
-      exercise: "Observe a booking and prioritize interface fixes.",
     },
   ),
   course(
@@ -203,17 +188,14 @@ export const courses = [
     {
       title: "Exploring pandas",
       outcome: "Explore datasets with pandas",
-      exercise: "Import sales records and inspect column types.",
     },
     {
       title: "Missing values",
       outcome: "Handle incomplete data",
-      exercise: "Compare dropping rows with filling missing values.",
     },
     {
       title: "Visualizing trends",
       outcome: "Visualize seasonal patterns",
-      exercise: "Plot monthly sales and explain unexpected changes.",
     },
   ),
   course(
@@ -232,17 +214,14 @@ export const courses = [
     {
       title: "Audience research",
       outcome: "Define a target audience",
-      exercise: "Build an audience profile from interviews.",
     },
     {
       title: "Channel selection",
       outcome: "Choose marketing channels",
-      exercise: "Allocate a budget across paid and organic campaigns.",
     },
     {
       title: "Campaign reporting",
       outcome: "Measure campaign performance",
-      exercise: "Calculate conversion rates and recommend an experiment.",
     },
   ),
   course(
@@ -261,17 +240,14 @@ export const courses = [
     {
       title: "Generic constraints",
       outcome: "Constrain generic functions",
-      exercise: "Build a helper that accepts only valid object keys.",
     },
     {
       title: "Conditional types",
       outcome: "Transform types conditionally",
-      exercise: "Infer response types from API definitions.",
     },
     {
       title: "Testing inferred types",
       outcome: "Test a public type contract",
-      exercise: "Write compile-time tests for valid and invalid calls.",
     },
   ),
   course(
@@ -290,17 +266,14 @@ export const courses = [
     {
       title: "Feature engineering",
       outcome: "Prepare time-series features",
-      exercise: "Create lagged variables without leaking future values.",
     },
     {
       title: "Model training",
       outcome: "Train a forecasting model",
-      exercise: "Compare regression with a seasonal baseline.",
     },
     {
       title: "Validation and drift",
       outcome: "Detect model drift",
-      exercise: "Evaluate rolling errors and set a retraining threshold.",
     },
   ),
   course(
@@ -319,17 +292,14 @@ export const courses = [
     {
       title: "Scope and priorities",
       outcome: "Prioritize a backlog",
-      exercise: "Rank stories by customer impact and effort.",
     },
     {
       title: "Sprint planning",
       outcome: "Plan a realistic sprint",
-      exercise: "Estimate team capacity and agree on a sprint goal.",
     },
     {
       title: "Retrospectives",
       outcome: "Facilitate retrospectives",
-      exercise: "Assign owners and deadlines to improvements.",
     },
   ),
   course(
@@ -348,17 +318,14 @@ export const courses = [
     {
       title: "Type scales",
       outcome: "Build a typography scale",
-      exercise: "Choose sizes for headings, body text and captions.",
     },
     {
       title: "Contrast and color",
       outcome: "Check color contrast",
-      exercise: "Test text against light and dark surfaces.",
     },
     {
       title: "Responsive grids",
       outcome: "Create responsive layouts",
-      exercise: "Adapt a portfolio grid to three viewport sizes.",
     },
   ),
   course(
@@ -377,17 +344,14 @@ export const courses = [
     {
       title: "Data cleaning",
       outcome: "Clean inconsistent spreadsheets",
-      exercise: "Normalize dates and remove duplicate transactions.",
     },
     {
       title: "Pivot tables",
       outcome: "Summarize data in pivot tables",
-      exercise: "Group revenue by product and month.",
     },
     {
       title: "Dashboard charts",
       outcome: "Build an interactive report",
-      exercise: "Connect charts to filters and highlight changes.",
     },
   ),
   course(
@@ -406,17 +370,14 @@ export const courses = [
     {
       title: "Brand voice",
       outcome: "Define a brand voice",
-      exercise: "Adapt a launch announcement for two audiences.",
     },
     {
       title: "Content planning",
       outcome: "Plan a publishing calendar",
-      exercise: "Schedule a month of posts around launch milestones.",
     },
     {
       title: "Measuring engagement",
       outcome: "Evaluate engagement",
-      exercise: "Compare saves, clicks and comments across formats.",
     },
   ),
 ];

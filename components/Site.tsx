@@ -12,12 +12,20 @@ import {
   Footer,
   info,
 } from "@/components/Sections";
-import { Category, Course, courses } from "@/lib/courses";
+import { Category, Course } from "@/lib/courses";
 export default function Site({
+  signedIn = false,
+  student = false,
+  access = false,
+  courses = [],
   course,
   initialQuery = "",
   initialCategory = "All",
 }: {
+  signedIn?: boolean;
+  student?: boolean;
+  access?: boolean;
+  courses?: Course[];
   course?: Course;
   initialQuery?: string;
   initialCategory?: Category | "All";
@@ -58,6 +66,7 @@ export default function Site({
   return (
     <div id="home">
       <Navbar
+        signedIn={signedIn}
         {...{ query, search, select }}
         submit={
           course
@@ -69,7 +78,7 @@ export default function Site({
         }
       />
       {course ? (
-        <CourseDetails course={course} />
+        <CourseDetails course={course} access={access} student={student} />
       ) : (
         <main>
           <HeroSection />

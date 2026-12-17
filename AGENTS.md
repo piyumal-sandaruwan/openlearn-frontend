@@ -1,8 +1,8 @@
 # OpenLearn frontend
 
-Run npm ci and npm run dev -- --port 3100 with Node 20.19+ or Node 22 LTS. Use npm run typecheck, npm run lint and npm run build before handoff. With Chrome installed and the server running, run npx playwright test --workers=1.
+Run npm ci and npm run dev -- --port 3100 with a supported Node LTS. Use npm run typecheck, npm run lint and npm run build before handoff. With Chrome installed and the server running, run npx playwright test --workers=1.
 
-Keep routes in app, reusable elements in components, shadcn primitives in components/ui and typed mock records in lib. Keep the landing, course details and account pages frontend-only. Avoid storing form values, contacting services or adding future application routes. Use semantic controls, Radix dialogs, local Next Image assets and DESIGN.md. Review all three test widths after visual changes.
+Keep routes in app, reusable elements in components, shadcn primitives in components/ui and typed mock records in lib. Keep private material and database access in lib/server. See SECURITY.md for the permission model. Validate all API actions on the server and keep credentials out of logs, client bundles and fixtures. Run npm run test:security after the production build. Use a disposable database for browser tests. Use semantic controls, Radix dialogs, local Next Image assets and DESIGN.md. Review all three test widths after visual changes.
 
 Photos in public are from Pexels. Each numeric filename corresponds to https://www.pexels.com/photo/ID/ with ID replaced by the file stem. Preserve the React Bits license for the adapted BlurText component.
 

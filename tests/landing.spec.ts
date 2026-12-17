@@ -33,9 +33,7 @@ for (const width of [1440, 768, 375])
     await click("Expand all");
     await expect(page.getByText(/Practice assignment/)).toHaveCount(3);
     await click("Collapse all");
-    await click("Enroll now");
-    await expect(page.getByText("Enrollment preview")).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Paid access requires/)).toBeVisible();
     await page.getByRole("link", { name: "Courses", exact: true }).click();
     await page.locator("#courses").getByText("All", { exact: true }).click();
     if (width < 640) await click("Toggle navigation");
@@ -60,6 +58,8 @@ for (const width of [1440, 768, 375])
     if (width < 640) await click("Toggle navigation");
     await follow("Sign In");
     await expect(role("Student")).toBeChecked();
+    const email = crypto.randomUUID() + "@example.org";
+    const password = crypto.randomUUID();
     for (const mode of ["sign-in", "register"]) {
       const register = mode === "register";
       const submit = () => click(register ? "Create account" : "Sign in");
@@ -76,25 +76,55 @@ for (const width of [1440, 768, 375])
         page.getByText("Enter a valid email address."),
       ).toBeVisible();
       if (register) await page.locator("#fullName").fill("Test Student");
-      await page.locator("#email").fill("sample@example.org");
-      await page.locator("#password").fill("sample123");
+      await page.locator("#email").fill(email);
+      await page.locator("#password").fill(password);
       await click("Show password");
       await expect(page.locator("#password")).toHaveAttribute("type", "text");
       await click("Hide password");
       if (register) {
         await submit();
         await expect(page.getByText("Passwords do not match.")).toBeVisible();
-        await page.locator("#confirm").fill("sample123");
+        await page.locator("#confirm").fill(password);
       }
       await submit();
-      await expect(page.getByText(/preview complete/)).toBeVisible();
-      await click("Back to form");
-      await expect(page.locator("#password")).toHaveValue("");
-      if (!register) await follow("Create an account");
+      if (!register) {
+        await expect(page.getByText(/Check your email/)).toBeVisible();
+        await follow("Create an account");
+      } else {
+        await expect(page.getByText("Student dashboard")).toBeVisible();
+        await click("Enroll free");
+        await click("Start");
+        await click("Mark complete");
+        await expect(page.getByText(/Practice module 2/)).toBeVisible();
+        await click("Close");
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: "test-results/dashboard" + width + ".jpg",
+          fullPage: true,
+        });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+        await click("Sign out");
+        await page.waitForURL("**/sign-in");
+        await page.locator("#email").fill(email);
+        await page.locator("#password").fill(password);
+        await click("Sign in");
+        await expect(page.getByText(/1 of 3 modules/)).toBeVisible();
+        await click("Sign out");
+        await page.waitForURL("**/sign-in");
+      }
     }
     await follow(width < 1024 ? "Home" : "Back to home");
     if (width < 1280) await click("Toggle navigation");
     await page.getByRole("navigation").getByText("Become a Lecturer").click();
     await page.locator("#teach a").click();
     await expect(role("Lecturer")).toBeChecked();
+    await page.locator("#fullName").fill("Lecturer Request");
+    await page.locator("#email").fill(crypto.randomUUID() + "@example.org");
+    await page.locator("#password").fill(password);
+    await page.locator("#confirm").fill(password);
+    await click("Create account");
+    await expect(page.getByText("Lecturer request received")).toBeVisible();
+    await expect(page.locator("code")).toHaveText(/^[a-f0-9-]{36}$/);
   });

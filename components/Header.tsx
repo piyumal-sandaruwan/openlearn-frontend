@@ -77,12 +77,13 @@ export function CourseSearch({ query, search, submit }: SearchProps) {
   );
 }
 export function Navbar({
+  signedIn,
   select,
 
   query,
   search,
   submit,
-}: FilterProps & SearchProps) {
+}: FilterProps & SearchProps & { signedIn: boolean }) {
   const [open, set] = useState(false);
   return (
     <header className="sticky top-0 z-30 bg-canvas border-b">
@@ -121,12 +122,20 @@ export function Navbar({
           <CourseSearch {...{ query, search, submit }} />
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="ghost" className="hidden sm:flex px-2" asChild>
-            <Link href="/sign-in">Sign In</Link>
-          </Button>
-          <Button className="h-10 px-4" asChild>
-            <Link href="/register">Get Started</Link>
-          </Button>
+          {signedIn ? (
+            <Button asChild className="px-3 h-10">
+              <Link href="/dashboard">Dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" className="hidden sm:flex px-2" asChild>
+                {!signedIn && <Link href="/sign-in">Sign In</Link>}
+              </Button>
+              <Button className="h-10 px-4" asChild>
+                <Link href="/register">Get Started</Link>
+              </Button>
+            </>
+          )}
           <button
             className="xl:hidden"
             aria-expanded={open}
@@ -173,7 +182,7 @@ export function Navbar({
           <Link onClick={() => set(false)} href="/#teach">
             Become a Lecturer
           </Link>
-          <Link href="/sign-in">Sign In</Link>
+          {!signedIn && <Link href="/sign-in">Sign In</Link>}
         </nav>
       )}
     </header>

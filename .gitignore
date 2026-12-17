@@ -5,3 +5,10 @@ next-env.d.ts
 .env*
 
 test-results/
+
+.data/
+*.sqlite*
+*.db*
+*.pem
+*.key
+*.log

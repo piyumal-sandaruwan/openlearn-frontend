@@ -1,13 +1,11 @@
 import { notFound } from "next/navigation";
 import Site from "@/components/Site";
-import { courses } from "@/lib/courses";
+import { current } from "@/lib/server/store";
+import { catalog, enrolled } from "@/lib/server/catalog";
 type Props = { params: Promise<{ slug: string }> };
-export function generateStaticParams() {
-  return courses.map(({ slug }) => ({ slug }));
-}
 async function getCourse({ params }: Props) {
   const { slug } = await params;
-  return courses.find((c) => c.slug === slug) ?? notFound();
+  return catalog().find((c) => c.slug === slug) ?? notFound();
 }
 export async function generateMetadata(props: Props) {
   const course = await getCourse(props);
@@ -17,5 +15,14 @@ export async function generateMetadata(props: Props) {
   };
 }
 export default async function Details(props: Props) {
-  return <Site course={await getCourse(props)} />;
+  const user = await current();
+  const course = await getCourse(props);
+  return (
+    <Site
+      course={course}
+      signedIn={!!user}
+      student={user?.role === "Student"}
+      access={!!user && enrolled(user.id).some((r) => r.slug === course.slug)}
+    />
+  );
 }
