@@ -25,7 +25,15 @@ export interface Course {
   requirements: string;
   modules: CourseModule[];
 }
+export interface LessonSummary {
+  id?: string;
+  title: string;
+  kind: string;
+  minutes?: number;
+  preview?: boolean;
+}
 interface CourseModule {
+  items?: LessonSummary[];
   title: string;
   outcome: string;
 }

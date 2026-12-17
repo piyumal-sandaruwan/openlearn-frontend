@@ -1,4 +1,8 @@
-import { FreePreview } from "./builder/Viewer";
+import { FreePreview, Viewer, type Delivery } from "./builder/Viewer";
+import { Modal } from "./builder/Fields";
+import type { LessonSummary } from "@/lib/courses";
+import { LockKeyhole, FileText, CirclePlay, ClipboardList } from "lucide-react";
+import { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -100,8 +104,120 @@ function Enrollment({
     </aside>
   );
 }
-function Curriculum({ course: c }: { course: Course }) {
-  const [open, setOpen] = useState<string[]>([]);
+function LessonDialog({
+  course,
+  student,
+  access,
+  item,
+  index,
+  close,
+}: {
+  course: Course;
+  student: boolean;
+  access: boolean;
+  item: LessonSummary;
+  index: number;
+  close: () => void;
+}) {
+  const [data, setData] = useState<Delivery & { assignments: string[] }>();
+  const [error, warn] = useState("");
+  const [busy, wait] = useState(false);
+  const allowed = student && (access || !!item.preview);
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    api<Delivery & { assignments: string[] }>(access ? "content" : "preview", {
+      slug: course.slug,
+    })
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch((e) => {
+        if (active) warn(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [allowed, access, course.slug]);
+  const lesson = data?.units?.[index]?.find((l) => l.id === item.id);
+  return (
+    <Modal title={item.title} close={close}>
+      <p className="text-primary text-sm">
+        {course.modules[index].title} · {item.kind}
+      </p>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : !allowed ? (
+        <>
+          <p>{course.modules[index].outcome}</p>
+          {!student ? (
+            <Button asChild>
+              <Link href="/sign-in">Sign in as a student</Link>
+            </Button>
+          ) : course.price ? (
+            <p className="text-secondary">
+              This lesson requires confirmed paid access to the course.
+            </p>
+          ) : (
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  await api("enroll", { slug: course.slug });
+                  location.reload();
+                } catch (e) {
+                  warn(e instanceof Error ? e.message : "Enrollment failed.");
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Enroll for free
+            </Button>
+          )}
+        </>
+      ) : !data ? (
+        <p role="status">Loading lesson…</p>
+      ) : !item.id ? (
+        <>
+          <p>{course.modules[index].outcome}</p>
+          <div className="rounded-xl border p-4 bg-band">
+            <h3>Module practice assignment</h3>
+            <p className="mt-2">{data.assignments[index]}</p>
+          </div>
+        </>
+      ) : lesson ? (
+        <Viewer units={[[lesson]]} slug={access ? course.slug : undefined} />
+      ) : (
+        <p>
+          This lesson is locked. Check the release date or complete earlier
+          lessons in your dashboard.
+        </p>
+      )}
+      {access && (
+        <Button variant="outline" asChild>
+          <Link href="/dashboard">
+            Continue in dashboard <ArrowRight size={16} />
+          </Link>
+        </Button>
+      )}
+    </Modal>
+  );
+}
+function Curriculum({
+  course: c,
+  student,
+  access,
+}: {
+  course: Course;
+  student: boolean;
+  access: boolean;
+}) {
+  const [open, setOpen] = useState<number[]>([]);
+  const [selected, pick] = useState<{ item: LessonSummary; index: number }>();
   const all = open.length === c.modules.length;
   return (
     <section id="curriculum" className="mt-10 scroll-mt-5">
@@ -113,28 +229,24 @@ function Curriculum({ course: c }: { course: Course }) {
         </span>
         <button
           className="text-primary font-semibold shrink-0"
-          onClick={() => setOpen(all ? [] : c.modules.map((m) => m.title))}
+          onClick={() => setOpen(all ? [] : c.modules.map((_, i) => i))}
         >
           {all ? "Collapse all" : "Expand all"}
         </button>
       </div>
       <div className="rounded-xl border overflow-hidden divide-y">
         {c.modules.map((m, i) => {
-          const expanded = open.includes(m.title);
-          const count =
-            Math.floor(c.lessons / c.modules.length) +
-            Number(i < c.lessons % c.modules.length);
+          const expanded = open.includes(i);
+          const count = m.items?.length ?? 0;
           return (
-            <div key={m.title}>
+            <div key={i}>
               <h3>
                 <button
                   aria-expanded={expanded}
                   aria-controls={"module-" + i}
                   onClick={() =>
                     setOpen(
-                      expanded
-                        ? open.filter((t) => t !== m.title)
-                        : [...open, m.title],
+                      expanded ? open.filter((t) => t !== i) : [...open, i],
                     )
                   }
                   className="flex items-center gap-3 w-full text-left text-base bg-panel hover:bg-raised p-4 focus-visible:outline-offset-[-3px]"
@@ -155,16 +267,76 @@ function Curriculum({ course: c }: { course: Course }) {
               <div
                 hidden={!expanded}
                 id={"module-" + i}
-                className="p-5 text-secondary"
+                className="text-secondary"
               >
-                <p className="font-medium text-white mb-2">{m.outcome}</p>
-                Practice assignments are available in your dashboard after
-                enrollment.
+                <p className="px-5 py-3 text-sm">{m.outcome}</p>
+                <ol className="divide-y border-y">
+                  {m.items?.map((item, j) => {
+                    const Icon =
+                      item.kind === "Video Lesson"
+                        ? CirclePlay
+                        : item.kind === "Quiz" ||
+                            item.kind === "Final Assessment"
+                          ? ClipboardList
+                          : FileText;
+                    return (
+                      <li key={item.id ?? j}>
+                        <button
+                          aria-haspopup="dialog"
+                          className="flex items-center w-full gap-3 px-5 py-3 text-left text-sm text-white hover:bg-raised hover:text-primary focus-visible:outline-offset-[-3px]"
+                          onClick={() => pick({ item, index: i })}
+                        >
+                          <Icon className="text-primary shrink-0" size={17} />
+                          <span className="text-secondary tabular-nums">
+                            {i + 1}.{j + 1}
+                          </span>
+                          <span className="flex-1 min-w-0 break-words">
+                            {item.title}
+                          </span>
+                          {item.preview && (
+                            <span className="text-primary text-xs">
+                              Preview
+                            </span>
+                          )}
+                          {item.minutes && (
+                            <span className="text-secondary text-xs">
+                              {item.minutes}m
+                            </span>
+                          )}
+                          {!access && !item.preview ? (
+                            <LockKeyhole
+                              aria-label="Enrollment required"
+                              size={15}
+                              className="text-secondary shrink-0"
+                            />
+                          ) : (
+                            <ChevronRight size={16} />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {!access && (
+                  <p className="px-5 py-3 text-xs">
+                    Practice assignments are available in your dashboard after
+                    enrollment.
+                  </p>
+                )}
               </div>
             </div>
           );
         })}
       </div>
+      {selected && (
+        <LessonDialog
+          {...selected}
+          course={c}
+          student={student}
+          access={access}
+          close={() => pick(undefined)}
+        />
+      )}
     </section>
   );
 }
@@ -256,7 +428,7 @@ export function CourseDetails({
                 </li>
               ))}
             </ul>
-            <Curriculum course={c} />
+            <Curriculum course={c} student={student} access={access} />
             <section className="mt-10">
               <h2>Before you start</h2>
               <p className="mt-4 text-secondary">{c.requirements}.</p>

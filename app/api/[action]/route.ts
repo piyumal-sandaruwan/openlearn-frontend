@@ -275,7 +275,7 @@ async function handle(req: NextRequest, action: string) {
   if (action === "demo") {
     if (!localDemo) return forbidden();
     const input = z
-      .strictObject({ role: z.enum(["Student", "Lecturer"]) })
+      .strictObject({ role: z.enum(["Student", "Lecturer", "Admin"]) })
       .safeParse(data);
     if (!input.success) return invalid();
     if (!limit("demo", 30, 60)) return slow();
@@ -288,7 +288,11 @@ async function handle(req: NextRequest, action: string) {
       .run(
         id,
         id + "@example.invalid",
-        role === "Lecturer" ? "Anjali Fernando" : "Alex Perera",
+        role === "Admin"
+          ? "Demo Administrator"
+          : role === "Lecturer"
+            ? "Anjali Fernando"
+            : "Alex Perera",
         "disabled",
         role,
       );

@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Use a supported Node LTS at least 22.12. From this folder run `npm ci` and `npm run build`. Use `npm run demo` for the loopback-only passwordless demo. Open [lecturer sign-in](http://127.0.0.1:3102/sign-in?role=lecturer), choose the lecturer demo, then select **My courses → Create course**. Demo users share synthetic data. The demo cannot approve submissions.
+Use a supported Node LTS at least 22.12. From this folder run `npm ci` and `npm run build`. Use `npm run demo` for the loopback-only passwordless demo. Open [lecturer sign-in](http://127.0.0.1:3102/sign-in?role=lecturer), choose the lecturer demo, then select **My courses → Create course**. Demo users share synthetic data. To review demo submissions, run npm run demo in the admin repository and click Sign in at http://localhost:3200 with both fields blank.
 
 For normal accounts run `npm run start -- --hostname 127.0.0.1 --port 3101` and open [My courses](http://127.0.0.1:3101/dashboard/lecturer?view=courses) with an approved lecturer account. See [SECURITY.md](SECURITY.md) for setup, review endpoints, deployment requirements and residual risks.
 
@@ -33,4 +33,4 @@ TypeScript, ESLint, the Next production build and eight security integration gro
 
 ## Release considerations
 
-Direct lecturer publishing is disabled for authored courses. Owner and version checks, server validation, private media access and assessment answer filtering are enforced in the backend. The separate administrator interface still needs to connect to the course review endpoints. Uploads use local disk. Before public use add quarantined scanning, full format validation, storage isolation and edge limits. Payments remain manual. Assignments are instructional tasks, and certificate eligibility does not issue an externally verifiable credential.
+Direct lecturer publishing is disabled for authored courses. Owner and version checks, server validation, private media access and assessment answer filtering are enforced in the backend. The separate admin app connects to the course review endpoints. Uploads use local disk. Before public use add quarantined scanning, full format validation, storage isolation and edge limits. Payments remain manual. Assignments are instructional tasks, and certificate eligibility does not issue an externally verifiable credential.

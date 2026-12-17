@@ -32,6 +32,10 @@ for (const width of [1440, 768, 375])
     ).toBe(width);
     await click("Expand all");
     await expect(page.getByText(/Practice assignment/)).toHaveCount(3);
+    await expect(page.locator("#curriculum ol button")).toHaveCount(28);
+    await page.locator("#module-1 ol button").first().press("Enter");
+    await expect(page.getByRole("dialog")).toContainText("List competitors");
+    await page.keyboard.press("Escape");
     await click("Collapse all");
     await expect(page.getByText(/Paid access requires/)).toBeVisible();
     await page.getByRole("link", { name: "Courses", exact: true }).click();

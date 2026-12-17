@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { lessonOutline } from "@/lib/server/lessonOutline";
 import Site from "@/components/Site";
 import { current } from "@/lib/server/store";
 import { catalog, enrolled } from "@/lib/server/catalog";
@@ -21,7 +22,7 @@ export default async function Details(props: Props) {
   const course = await getCourse(props);
   return (
     <Site
-      course={course}
+      course={lessonOutline(course)}
       signedIn={!!user}
       student={user?.role === "Student"}
       access={!!user && enrolled(user.id).some((r) => r.slug === course.slug)}

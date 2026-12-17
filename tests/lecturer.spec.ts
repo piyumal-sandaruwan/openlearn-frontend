@@ -281,6 +281,19 @@ test("Lecturer workspace and editing in an isolated database", async ({
     ).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Private article");
     await post("enroll", { slug }, learner);
+    const context = await page.context().browser()!.newContext({
+      storageState: await learner.storageState(),
+    });
+    const student = await context.newPage();
+    await student.goto(origin + "/courses/" + slug);
+    await student.getByRole("button", { name: "Expand all" }).click();
+    await expect(student.locator("#curriculum ol button")).toHaveCount(105);
+    await student.locator("#module-0 ol button").first().click();
+    await expect(student.getByRole("dialog")).toContainText("Private article");
+    await student.keyboard.press("Escape");
+    await student.locator("#module-0 ol button").nth(1).click();
+    await expect(student.getByRole("dialog")).toContainText("locked");
+    await context.close();
     const content = await post("content", { slug }, learner);
     expect(JSON.stringify(content)).toContain("Private article");
     expect(JSON.stringify(content)).not.toContain("correct");
