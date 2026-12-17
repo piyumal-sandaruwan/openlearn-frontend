@@ -172,6 +172,10 @@ test("Only approved owners edit, including after reassignment", async () => {
   await send(400, "edit", { ...change, price: 0 }, owner);
   await send(403, "edit", change, second);
   await send(200, "edit", change, owner);
+  await send(409, "edit", { ...change, expected: "An older value" }, owner);
+  await send(200, "edit", { ...change, expected: change.description }, owner);
+  await send(400, "edit", { ...change, description: "x".repeat(601) }, owner);
+  await send(403, "edit", change, owner, "https://invalid.example");
   assert.ok(
     (await (await fetch(origin + "/courses/" + paid)).text()).includes(
       change.description,
@@ -184,6 +188,32 @@ test("Only approved owners edit, including after reassignment", async () => {
     admin,
   );
   await send(403, "edit", change, owner);
+});
+test("Lecturer views require current ownership and exclude private student data", async () => {
+  const page = (cookie) =>
+    fetch(origin + "/dashboard/lecturer", {
+      headers: { cookie },
+      redirect: "manual",
+    });
+  for (const token of ["", student, admin])
+    assert.equal((await page(token)).status, 307);
+  const former = await page(owner);
+  assert.equal(former.status, 200);
+  assert.ok(!(await former.text()).includes(paid));
+  const active = await page(second);
+  assert.equal(active.status, 200);
+  assert.match(active.headers.get("cache-control"), /no-store/);
+  const body = await active.text();
+  assert.ok(body.includes(paid));
+  assert.ok(!body.includes("Group interview notes"));
+  await send(403, "content", { slug: paid }, second);
+  const grant = { slug: paid, ...recipient(account("one").email) };
+  await send(200, "grant", grant, admin);
+  const enrolled = await (await page(second)).text();
+  assert.ok(
+    !enrolled.includes(grant.email) && !enrolled.includes(grant.accountId),
+  );
+  await send(200, "revoke", grant, admin);
 });
 test("Entitlements, progress isolation and revocation", async () => {
   const purchase = { slug: paid, ...recipient(account("one").email) };

@@ -16,6 +16,8 @@ import {
   X,
   Clock,
 } from "lucide-react";
+import { LecturerPanel } from "./LecturerPanel";
+import type { TeachingCourse } from "@/lib/server/teaching";
 import { Logo } from "./Header";
 import { AcademicArt } from "./AcademicArt";
 import { Button } from "./ui/button";
@@ -27,12 +29,14 @@ import type { Enrollment } from "@/lib/server/catalog";
 
 type Lesson = { course: Course; assignments: string[]; progress: number };
 export function Dashboard({
+  teaching = [],
   accountId,
   name,
   role,
   courses,
   records,
 }: {
+  teaching?: TeachingCourse[];
   accountId: string;
   name: string;
   role: string;
@@ -108,7 +112,7 @@ export function Dashboard({
           </button>
         </div>
         <nav className="flex lg:flex-col gap-1 text-sm font-medium text-secondary justify-between">
-          {role === "Student" &&
+          {(role === "Student" || role === "Lecturer") &&
             [LayoutDashboard, BookOpen].map((Icon, i) => (
               <button
                 key={i}
@@ -145,7 +149,9 @@ export function Dashboard({
             {message}
           </p>
         )}
-        {role !== "Student" ? (
+        {role === "Lecturer" ? (
+          <LecturerPanel name={name} mine={mine} courses={teaching} />
+        ) : role !== "Student" ? (
           <>
             <h1 className="text-3xl font-bold">{role} account</h1>
             <p className="text-secondary mt-3">

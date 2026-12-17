@@ -1,4 +1,4 @@
-# OpenLearn Phase 04 security review
+# OpenLearn Phase 05 security review
 
 ## Deployment boundary
 
@@ -12,7 +12,7 @@ Use OPENLEARN_DATA_DIR for an absolute private persistent directory outside the 
 
 Create the first administrator locally on the trusted host using node scripts/admin.mjs operator@example.org with the password supplied on standard input from a secure secret source. Use the same OPENLEARN_DATA_DIR as the server. This tool reads the process environment directly. It refuses to promote existing accounts. There are no default passwords. Keep administrative logins separate from student and lecturer browsing.
 
-All API operations use JSON POST to /api/<action> with the correct Origin and session cookie. Admin and lecturer management are API-only in this phase. For a trusted administrative client, log in with email, password and role Admin. Keep the returned cookie private and call logout with an empty object when finished.
+All API operations use JSON POST to /api/<action> with the correct Origin and session cookie. Administration stays API-only. Approved lecturers sign in at /sign-in?role=lecturer and use /dashboard/lecturer. The server checks the session and role on every dashboard request. The query restricts results to the current owner and groups progress before returning counts. No student roster or practice content is sent to the lecturer. Small cohorts may still reveal individual progress by inference. For a trusted administrative client, log in with email, password and role Admin. Keep the returned cookie private and call logout with an empty object when finished.
 
 | Action | Permission | JSON fields |
 | --- | --- | --- |
@@ -23,10 +23,12 @@ All API operations use JSON POST to /api/<action> with the correct Origin and se
 | assign | Admin, approved lecturer only | email, accountId, slug |
 | grant | Admin, paid course and student only | email, accountId, slug |
 | revoke | Admin, student only | email, accountId, slug |
-| edit | Owning lecturer only | slug, description |
+| edit | Owning lecturer only | slug, description, optional expected previous description |
 | enroll | Student, free course only | slug |
 | content | Enrolled student with paid grant where required | slug |
 | complete | Same access as content, next practice module only | slug, index starting at 0 |
+
+The lecturer editor sends the original description to prevent a stale edit from overwriting a newer change. An ownership change prevents future reads and edits. A page already open can retain its earlier snapshot until refreshed. Only the public description is editable. The dashboard reports current enrollment records and practice completion, not revenue or certificates.
 
 Before approvals, ownership changes or paid grants, independently verify the identity and account ID against an authoritative organization record. Students can find their ID at the bottom of the dashboard. Pending lecturers see a request ID on registration. Confirm actual payment separately before granting access. Neither email nor ID proves identity or payment. Course ownership starts unassigned. Public lecturer names are illustrative catalog data and never establish ownership. Granting access creates the enrollment. Revocation removes it and resets progress.
 

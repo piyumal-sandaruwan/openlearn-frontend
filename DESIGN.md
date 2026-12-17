@@ -10,3 +10,4 @@ Course cards use one column below 640px, two from 640px and four from 1024px. Sw
 
 Account pages use a two-column layout from 1024px, with a compact logo header below that width. Use the shadcn/ui radio group for role selection, labeled inputs for account fields and inline errors linked to each field.
 Use the shared dark palette and shadcn Card and Progress components in the dashboard. Show actual account progress. Collapse the sidebar to horizontal navigation below 1024px.
+The lecturer dashboard shares student navigation and card styles. Use aggregate enrollment counts, module progress and clear unassigned states. Keep public edits in a labeled dialog.

@@ -9,6 +9,7 @@ export const metadata = {
 export default async function Page() {
   const user = await current();
   if (!user || user.role === "Pending") redirect("/sign-in");
+  if (user.role === "Lecturer") redirect("/dashboard/lecturer");
   const student = user.role === "Student";
   return (
     <Dashboard

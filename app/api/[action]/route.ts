@@ -188,14 +188,43 @@ async function handle(req: NextRequest, action: string) {
   if (action === "edit") {
     if (user.role !== "Lecturer") return forbidden();
     const parsed = target
-      .extend({ description: z.string().trim().min(10).max(600) })
+      .extend({
+        description: z
+          .string()
+          .trim()
+          .min(10)
+          .max(600)
+          .regex(/^[^\p{Cf}]+$/u),
+        expected: z.string().max(600).optional(),
+      })
       .safeParse(data);
     if (!parsed.success) return invalid();
-    return db()
-      .prepare("UPDATE courses SET description=? WHERE slug=? AND owner=?")
-      .run(parsed.data.description, parsed.data.slug, user.id).changes
-      ? send({ ok: true })
-      : forbidden();
+    const { slug, description, expected } = parsed.data;
+    const course = courses.find((c) => c.slug === slug);
+    if (!course) return forbidden();
+    const changed = db()
+      .prepare(
+        "UPDATE courses SET description=? WHERE slug=? AND owner=? AND (? IS NULL OR COALESCE(description,?)=?)",
+      )
+      .run(
+        description,
+        slug,
+        user.id,
+        expected ?? null,
+        course.description,
+        expected ?? null,
+      );
+    if (changed.changes) return send({ ok: true });
+    if (
+      !db()
+        .prepare("SELECT 1 FROM courses WHERE slug=? AND owner=?")
+        .get(slug, user.id)
+    )
+      return forbidden();
+    return error(
+      409,
+      "This description changed. Refresh the page before editing again.",
+    );
   }
   if (user.role !== "Student") return forbidden();
   const parsed = (
