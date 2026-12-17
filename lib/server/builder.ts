@@ -1,58 +1,99 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { db, type Actor } from "./store";
-import { categories, type Course } from "../courses";
+import { db, digest, type Actor } from "./store";
+import type { Course } from "../courses";
 import {
-  covers,
-  levels,
   checklist,
   duration,
+  emptyDraft,
+  makeLesson,
+  copyModule,
+  lessons,
+  visible,
+  net,
   type Draft,
   type EditorState,
 } from "../builder";
-const text = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .trim()
-    .regex(/^[^\p{Cf}\u0000-\u0008\u000B\u000C\u000E-\u001F]*$/u);
-const moduleSchema = z.strictObject({
-  id: z.string().uuid(),
-  title: text(100),
-  outcome: text(240),
-  minutes: z.number().int().min(1).max(600),
-  body: text(5000),
-  exercise: text(800),
-});
-const draftSchema = z.strictObject({
-  title: text(120).min(3),
-  category: z.enum(categories),
-  level: z.enum(levels),
-  photo: z
-    .number()
-    .int()
-    .refine((n) => covers.includes(n)),
-  price: z.number().int().min(0).max(1000000),
-  requirements: text(400),
-  description: text(600),
-  modules: z
-    .array(moduleSchema)
-    .max(20)
-    .refine((ms) => new Set(ms.map((m) => m.id)).size === ms.length),
-});
-const ref = z.strictObject({
-  slug: z.string().max(100),
-  version: z.number().int().nonnegative(),
-});
-const save = ref.extend({ draft: draftSchema });
+import { ref, draftSchema, text } from "./schema";
 type Row = {
   slug: string;
   version: number;
-  status: EditorState["status"];
+  status: "Draft" | "Published" | "Archived";
   draft: string;
   live: string | null;
+  updated: number;
 };
+export function decode(value: string): Draft {
+  const d = JSON.parse(value);
+  if ("details" in d) return d;
+  return {
+    ...emptyDraft(),
+    ...d,
+    details: d.description,
+    subcategory: d.category,
+    outcomes: d.modules
+      .map((m: { outcome: string }) => m.outcome)
+      .join("\n")
+      .slice(0, 2000),
+    modules: d.modules.map(
+      (m: {
+        id: string;
+        title: string;
+        outcome: string;
+        minutes: number;
+        body: string;
+        exercise: string;
+      }) => {
+        const h = digest(m.id);
+        return {
+          id: m.id,
+          title: m.title,
+          outcome: m.outcome,
+          lessons: [
+            {
+              ...makeLesson(
+                "Rich Text Article",
+                m.title,
+                h.slice(0, 8) +
+                  "-" +
+                  h.slice(8, 12) +
+                  "-4" +
+                  h.slice(13, 16) +
+                  "-a" +
+                  h.slice(17, 20) +
+                  "-" +
+                  h.slice(20, 32),
+              ),
+              minutes: m.minutes,
+              body: m.body + "\n\nPractice assignment\n" + m.exercise,
+            },
+          ],
+        };
+      },
+    ),
+  };
+}
+function state(row: Row) {
+  const review = db()
+    .prepare("SELECT status,feedback FROM course_reviews WHERE slug=?")
+    .get(row.slug) as
+    | {
+        status: "Pending Review" | "Changes Requested" | "Draft";
+        feedback: string;
+      }
+    | undefined;
+  return {
+    version: row.version,
+    live: !!row.live,
+    feedback: review?.feedback ?? "",
+    status:
+      review?.status ??
+      (row.status === "Published" && row.draft !== row.live
+        ? ("Draft" as const)
+        : row.status),
+  };
+}
 function owned(actor: Actor, slug: string) {
   if (actor.role !== "Lecturer") return;
   return db()
@@ -71,9 +112,8 @@ export function editor(actor: Actor, slug: string): EditorState | undefined {
   if (row)
     return {
       slug,
-      version: row.version,
-      status: row.status,
-      draft: JSON.parse(row.draft),
+      ...state(row),
+      draft: decode(row.draft),
       locked: locked(slug),
     };
 }
@@ -85,14 +125,24 @@ function outline(d: Draft, slug: string, lecturer: string): Course {
     description: d.description,
     category: d.category,
     level: d.level,
-    price: d.price,
+    previews: d.previews && visible(d).some((l) => l.preview),
+    certificate: d.certificate,
+    price: net(d),
     photo: d.photo,
     requirements: d.requirements || "No prerequisites",
     rating: 0,
     reviews: 0,
-    lessons: d.modules.length,
+    lessons: visible(d).length,
     duration: duration(d),
-    modules: d.modules.map(({ title, outcome }) => ({ title, outcome })),
+    modules: d.modules.map(({ title, outcome, lessons }) => ({
+      title,
+      outcome:
+        outcome ||
+        lessons
+          .filter((l) => l.visible)
+          .map((l) => l.title)
+          .join(" · "),
+    })),
   };
 }
 export function authoredCatalog(studentId?: string) {
@@ -111,27 +161,15 @@ export function courseBySlug(slug: string, uid?: string) {
     .get(slug, uid ?? null) as { summary: string } | undefined;
   return r ? (JSON.parse(r.summary) as Course) : undefined;
 }
-export function privateLessons(uid: string, slug: string) {
-  const r = db()
-    .prepare(
-      "SELECT live FROM authored a JOIN enrollments e ON e.slug=a.slug WHERE a.slug=? AND e.uid=? AND (a.price=0 OR e.paid=1) AND a.status IN ('Published','Archived')",
-    )
-    .get(slug, uid) as { live: string } | undefined;
-  return r
-    ? (JSON.parse(r.live) as Draft).modules.map(
-        (m) => m.body + "\n\nPractice assignment\n" + m.exercise,
-      )
-    : undefined;
-}
 export function authoredStats(actor: Actor) {
   if (actor.role !== "Lecturer") return [];
   const rows = db()
     .prepare(
-      `SELECT a.slug,a.status,a.draft,a.live,a.updated,a.summary FROM authored a WHERE a.owner=? ORDER BY updated DESC`,
+      `SELECT a.slug,a.version,a.status,a.draft,a.live,a.updated,a.summary FROM authored a WHERE a.owner=? ORDER BY updated DESC`,
     )
     .all(actor.id) as (Row & { summary: string | null })[];
   return rows.map((row) => {
-    const draft = JSON.parse(row.draft) as Draft;
+    const draft = decode(row.draft);
     const live = row.summary ? (JSON.parse(row.summary) as Course) : null;
     const modules = live?.modules.length ?? draft.modules.length;
     const stats = db()
@@ -145,9 +183,12 @@ export function authoredStats(actor: Actor) {
     };
     return {
       slug: row.slug,
-      status: row.status,
+      ...state(row),
+      updated: row.updated,
+      lessons: lessons(draft).length,
+      moduleCount: draft.modules.length,
       unpublished: !!row.live && row.draft !== row.live,
-      title: draft.title,
+      title: draft.title || "Untitled course",
       description: draft.description,
       category: draft.category,
       photo: draft.photo,
@@ -158,103 +199,223 @@ export function authoredStats(actor: Actor) {
     };
   });
 }
+
+const fail = (status: number, error: string) => ({ status, data: { error } });
+function compatible(row: Row, d: Draft) {
+  if (!row.live || !locked(row.slug)) return true;
+  const prior = decode(row.live);
+  return (
+    net(prior) === net(d) &&
+    prior.modules.length === d.modules.length &&
+    prior.modules.every((m, i) => m.id === d.modules[i].id)
+  );
+}
+function assetsValid(owner: string, d: Draft) {
+  const query = db().prepare(
+    "SELECT mime,name FROM media WHERE owner=? AND id=?",
+  );
+  return lessons(d).every((l) => {
+    if (l.file) {
+      const a = query.get(owner, l.file.id) as
+        | { mime: string; name: string }
+        | undefined;
+      if (
+        !a ||
+        a.name !== l.file.name ||
+        (l.kind === "Video Lesson" && !a.mime.startsWith("video/")) ||
+        (l.kind === "PDF Document" && a.mime !== "application/pdf")
+      )
+        return false;
+    }
+    return l.resources.every(
+      (r) =>
+        (query.get(owner, r.id) as { name: string } | undefined)?.name ===
+        r.name,
+    );
+  });
+}
 export function writeCourse(actor: Actor, action: string, data: unknown) {
-  const fail = (status: number, error: string) => ({ status, data: { error } });
-  if (actor.role !== "Lecturer") return fail(403, "Access denied.");
-  const mutation =
-    action === "restore" || action === "archive" || action === "delete-draft";
-  const parsed = (mutation ? ref : save).safeParse(data);
+  if (
+    actor.role !== "Lecturer" ||
+    ![
+      "save-draft",
+      "submit",
+      "duplicate",
+      "archive",
+      "restore",
+      "delete-draft",
+      "withdraw",
+    ].includes(action)
+  )
+    return fail(403, "Access denied.");
+  const saving = action === "save-draft" || action === "submit";
+  const parsed = saving
+    ? ref.extend({ draft: draftSchema }).safeParse(data)
+    : ref.safeParse(data);
   if (!parsed.success)
     return fail(
       400,
-      "Check your title, field lengths, price and module durations.",
+      "Check field lengths, HTTPS links, price, quiz answers and numeric limits.",
     );
   const { slug, version } = parsed.data;
-  const draft =
-    "draft" in parsed.data ? (parsed.data.draft as Draft) : undefined;
-  const publish = action === "publish";
-  if (publish && draft && checklist(draft).some((c) => !c.ready))
-    return fail(400, "Finish the publishing checklist first.");
   return db()
     .transaction(() => {
       const row = owned(actor, slug);
-      if (!slug && (version !== 0 || mutation))
-        return fail(400, "Invalid course.");
       if (slug && !row) return fail(403, "Access denied.");
+      if (!row && (version || !saving)) return fail(400, "Invalid course.");
       if (row && row.version !== version)
-        return fail(409, "This course has changed. Reload before saving.");
-      const id = row?.slug ?? "course-" + randomUUID();
-      const state = publish
-        ? "Published"
-        : action === "archive"
-          ? "Archived"
-          : (row?.status ?? "Draft");
-      if (action === "delete-draft") {
-        if (!row || row.live)
+        return fail(
+          409,
+          "This version changed. Copy your edits before reloading.",
+        );
+      const pending = row && state(row).status === "Pending Review";
+      const copy = action === "duplicate";
+      if (!copy && !!pending !== (action === "withdraw"))
+        return fail(409, "Review status changed. Reload this course.");
+      if (row && action === "delete-draft") {
+        if (row.live)
           return fail(409, "Only unpublished drafts can be deleted.");
-        db()
-          .prepare(
-            "DELETE FROM authored WHERE owner=? AND slug=? AND version=? AND live IS NULL",
-          )
-          .run(actor.id, id, version);
+        db().prepare("DELETE FROM authored WHERE slug=?").run(slug);
         return { status: 200, data: { deleted: true } };
       }
-      if (action === "archive" && row?.status !== "Published")
-        return fail(409, "Only published courses can be archived.");
-      if (row?.live && draft && locked(id)) {
-        const prior = JSON.parse(row.live) as Draft;
-        if (
-          prior.price !== draft.price ||
-          prior.modules.length !== draft.modules.length ||
-          prior.modules.some((m, i) => m.id !== draft.modules[i].id)
-        )
-          return fail(
-            409,
-            "Students are enrolled. Keep the current price and module sequence.",
-          );
+      if (
+        (action === "archive" && row?.status !== "Published") ||
+        (action === "restore" && !row?.live)
+      )
+        return fail(409, "No published version available.");
+      if (row?.status === "Archived" && !copy && action !== "restore")
+        return fail(409, "Restore this course first.");
+      const d =
+        "draft" in parsed.data
+          ? (parsed.data.draft as Draft)
+          : decode(action === "restore" ? row!.live! : row!.draft);
+      if (copy) {
+        d.title = ("Copy of " + d.title).slice(0, 120);
+        d.modules = d.modules.map(copyModule);
       }
-      if (!row) {
-        const count = db()
-          .prepare("SELECT count(*) AS n FROM authored WHERE owner=?")
-          .get(actor.id) as { n: number };
-        if (count.n >= 100)
-          return fail(409, "Course limit reached. Remove unused drafts.");
+      if (action === "submit" && checklist(d).some((c) => !c.ready))
+        return fail(400, "Finish the review checklist first.");
+      if (!assetsValid(actor.id, d))
+        return fail(400, "Missing or unauthorized media. Select another file.");
+      if (saving && row && !compatible(row, d))
+        return fail(
+          409,
+          "Students are enrolled. Keep the price and module order.",
+        );
+      const id = copy || !row ? "course-" + randomUUID() : slug;
+      const value = action === "restore" ? row!.live! : JSON.stringify(d);
+      if (Buffer.byteLength(value) > 2000000)
+        return fail(400, "Course exceeds the 2 MB draft limit.");
+      if (copy || !row) {
+        if (
+          (
+            db()
+              .prepare("SELECT count(*) AS n FROM authored WHERE owner=?")
+              .get(actor.id) as { n: number }
+          ).n >= 100
+        )
+          return fail(409, "Course limit reached.");
         db()
           .prepare(
-            "INSERT INTO authored(slug,owner,version,status,draft,updated) VALUES(?,?,0,'Draft',?,?)",
+            "INSERT INTO authored(slug,owner,version,status,draft,updated) VALUES(?,?,1,'Draft',?,?)",
           )
-          .run(id, actor.id, JSON.stringify(draft), Date.now());
+          .run(id, actor.id, value, Date.now());
+      } else {
+        const status =
+          action === "archive"
+            ? "Archived"
+            : action === "restore"
+              ? "Published"
+              : row.status;
+        db()
+          .prepare(
+            "UPDATE authored SET version=version+1,status=?,draft=?,updated=? WHERE slug=?",
+          )
+          .run(status, value, Date.now(), id);
       }
-      if (action === "restore" && !row?.live)
-        return fail(409, "No published version available.");
-      const content =
-        action === "restore"
-          ? row!.live!
-          : draft
-            ? JSON.stringify(draft)
-            : row!.draft;
-      const updated = db()
-        .prepare(
-          "UPDATE authored SET version=version+1,status=?,draft=?,live=coalesce(?,live),summary=coalesce(?,summary),price=coalesce(?,price),updated=? WHERE slug=? AND owner=? AND version=?",
-        )
-        .run(
-          state,
-          content,
-          publish ? content : null,
-          publish && draft
-            ? JSON.stringify(outline(draft, id, actor.name))
-            : null,
-          publish ? draft!.price : null,
-          Date.now(),
-          id,
-          actor.id,
+      if (action === "submit")
+        db()
+          .prepare(
+            "INSERT OR REPLACE INTO course_reviews VALUES(?,'Pending Review','',NULL)",
+          )
+          .run(id);
+      else if (action === "save-draft" || action === "withdraw")
+        db()
+          .prepare("UPDATE course_reviews SET status='Draft' WHERE slug=?")
+          .run(id);
+      else db().prepare("DELETE FROM course_reviews WHERE slug=?").run(id);
+      return { status: 200, data: { slug: id, ...state(owned(actor, id)!) } };
+    })
+    .immediate();
+}
+export function review(actor: Actor, action: string, data: unknown) {
+  if (actor.role !== "Admin") return fail(403, "Access denied.");
+  const pending =
+    " FROM authored a JOIN course_reviews r ON r.slug=a.slug JOIN users u ON u.id=a.owner WHERE r.status='Pending Review' AND a.owner<>?";
+  if (action === "review-queue") {
+    const page = z
+      .strictObject({ page: z.number().int().min(0).max(100000).default(0) })
+      .safeParse(data);
+    if (!page.success) return fail(400, "Invalid page.");
+    const rows = db()
+      .prepare(
+        "SELECT a.slug,a.version,a.draft,u.name" +
+          pending +
+          " ORDER BY a.updated,a.slug LIMIT 5 OFFSET ?",
+      )
+      .all(actor.id, page.data.page * 5) as (Row & { name: string })[];
+    return {
+      status: 200,
+      data: {
+        items: rows.map(({ slug, version, name, draft }) => ({
+          slug,
           version,
-        );
-      if (!updated.changes)
-        return fail(409, "Reload this course and try again.");
+          name,
+          draft: decode(draft),
+        })),
+      },
+    };
+  }
+  const parsed = ref
+    .extend({
+      decision: z.enum(["Published", "Changes Requested"]),
+      feedback: text(2000),
+    })
+    .safeParse(data);
+  if (!parsed.success) return fail(400, "Invalid decision.");
+  const { slug, version, decision, feedback } = parsed.data;
+  return db()
+    .transaction(() => {
+      const row = db()
+        .prepare(
+          "SELECT a.*,u.name" + pending + " AND a.slug=? AND a.version=?",
+        )
+        .get(actor.id, slug, version) as (Row & { name: string }) | undefined;
+      if (!row) return fail(409, "This submission is no longer pending.");
+      if (decision === "Published") {
+        const d = decode(row.draft);
+        if (!compatible(row, d))
+          return fail(409, "Enrollment changed. Request a revision.");
+        db()
+          .prepare(
+            "UPDATE authored SET live=draft,status='Published',price=?,summary=? WHERE slug=?",
+          )
+          .run(net(d), JSON.stringify(outline(d, slug, row.name)), slug);
+        db().prepare("DELETE FROM course_reviews WHERE slug=?").run(slug);
+      } else {
+        if (!feedback.trim()) return fail(400, "Feedback is required.");
+        db()
+          .prepare(
+            "UPDATE course_reviews SET status=?,feedback=?,reviewer=? WHERE slug=?",
+          )
+          .run(decision, feedback, actor.id, slug);
+      }
+      db()
+        .prepare("UPDATE authored SET version=version+1,updated=? WHERE slug=?")
+        .run(Date.now(), slug);
       return {
         status: 200,
-        data: { slug: id, version: version + 1, status: state },
+        data: { status: decision, version: version + 1, slug },
       };
     })
     .immediate();

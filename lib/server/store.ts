@@ -14,11 +14,12 @@ export const localDemo =
   process.env.OPENLEARN_LOCAL_DEMO === "1" &&
   process.env.OPENLEARN_ORIGIN === "http://127.0.0.1:3102";
 let connection: InstanceType<typeof Database> | undefined;
+export const dataDir = localDemo
+  ? ".data/demo"
+  : process.env.OPENLEARN_DATA_DIR || ".data";
 export function db() {
   if (connection) return connection;
-  const dir = localDemo
-    ? ".data/demo"
-    : process.env.OPENLEARN_DATA_DIR || ".data";
+  const dir = dataDir;
   mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true, mode: 0o700 });
   const d = new Database(
     resolve(/* turbopackIgnore: true */ dir, "openlearn.sqlite"),
@@ -33,6 +34,10 @@ CREATE INDEX IF NOT EXISTS by_user ON sessions(uid);
 CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,hits INTEGER NOT NULL,until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS authored(slug TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id),version INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('Draft','Published','Archived')),draft TEXT NOT NULL,live TEXT,summary TEXT,price INTEGER,updated INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS authored_owner ON authored(owner);
+CREATE TABLE IF NOT EXISTS course_reviews(slug TEXT PRIMARY KEY REFERENCES authored(slug) ON DELETE CASCADE,status TEXT NOT NULL,feedback TEXT NOT NULL,reviewer TEXT);
+CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,owner TEXT REFERENCES users(id),name TEXT,mime TEXT,size INTEGER,seconds INTEGER,created INTEGER,hash TEXT,UNIQUE(owner,hash));
+CREATE TABLE IF NOT EXISTS lesson_progress(uid TEXT,slug TEXT,lesson TEXT,PRIMARY KEY(uid,slug,lesson), FOREIGN KEY(uid,slug) REFERENCES enrollments(uid,slug) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS attempts(uid TEXT,slug TEXT,lesson TEXT,revision TEXT,tries INTEGER,started INTEGER,passed INTEGER,PRIMARY KEY(uid,slug,lesson,revision));
 CREATE TABLE IF NOT EXISTS courses(slug TEXT PRIMARY KEY, owner TEXT REFERENCES users(id), description TEXT);
 CREATE TABLE IF NOT EXISTS enrollments(uid TEXT REFERENCES users(id),slug TEXT,paid INTEGER NOT NULL DEFAULT 0,progress INTEGER NOT NULL DEFAULT 0,updated INTEGER NOT NULL,PRIMARY KEY(uid,slug));
 `);

@@ -144,67 +144,156 @@ test("Lecturer workspace and editing in an isolated database", async ({
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
     await click("Cover 2");
+    await page.getByLabel("Detailed description").fill("Hands-on lessons");
+    await page.getByLabel("Learning outcomes").fill("Learn prompt design");
+    await page.getByLabel("Subcategory").fill("Prompting");
     await click("Save draft");
-    await expect(page.getByText("Draft saved.")).toBeVisible();
+    await expect(page.locator("header").getByRole("status")).toContainText(
+      "Saved",
+    );
     await page.reload();
     await expect(page.locator("#title")).toHaveValue(
       "Writing Effective AI Prompts",
     );
-    for (const width of [1440, 768, 375]) {
-      await page.setViewportSize({ width, height: 960 });
-      await page
-        .locator("main img")
-        .evaluateAll((imgs) =>
-          Promise.all(imgs.map((img) => (img as HTMLImageElement).decode())),
-        );
-      await page.screenshot({
-        path: "test-results/builder" + width + ".jpg",
-        fullPage: true,
-      });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBe(width);
+    async function snapshot(name: string) {
+      for (const width of [375, 768, 1440]) {
+        await page.setViewportSize({ width, height: 960 });
+        await page.screenshot({
+          path: "test-results/" + name + width + ".jpg",
+          fullPage: true,
+        });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+      }
     }
+    await snapshot("builder");
     await click("Continue");
-    for (const title of ["Plan a prompt", "Evaluate a response"]) {
-      await click("Add module");
-      await page.getByLabel("Module title").fill(title);
-      await page
-        .locator("#outcome")
-        .fill("Choose a specific goal for the task");
-      await page
-        .locator("#lesson")
-        .fill("Choose a format, audience and purpose for your response.");
-      await page
-        .locator("#exercise")
-        .fill("Write a prompt that asks for a table.");
-    }
+    await click("Add module");
+    await page.getByLabel("Module title").fill("First");
+    await click("Duplicate");
+    await click("Undo");
+    await click("Redo");
+    page.once("dialog", (d) => d.accept());
+    await click("Delete");
+    await page.getByRole("button", { name: "First", exact: true }).click();
+    await click("Add content");
+    await click("Rich Text Article");
+    await page.getByLabel("Lesson title").fill("Planning");
+    await page.getByLabel("Article", { exact: true }).fill("Private article");
+    await click("Duplicate");
     await click("Move up");
-    await click("Continue");
-    await click("Publish course");
-    await click("Publish");
-    await expect(page.getByText("Course published.")).toBeVisible();
+    await click("Add module");
+    await page.getByLabel("Module title").fill("Second");
+    await page.getByText("Copy of Planning", { exact: true }).first().click();
+    await page.getByLabel("Move to module").selectOption({ label: "Second" });
+    await click("Duplicate");
+    page.once("dialog", (d) => d.accept());
+    await click("Delete");
+    await click("Add content");
+    await click("Quiz");
+    await page.getByLabel("Lesson title").fill("Test yourself");
+    await click("Add question");
+    await page.getByLabel("Question text").fill("Select one");
+    await page.getByLabel("Option 1").fill("A");
+    await page.getByLabel("Option 2").fill("B");
+    await page.getByLabel("Correct 1").check();
+    await snapshot("curriculum");
+    await page
+      .getByLabel("Drag Second")
+      .dragTo(page.getByLabel("Drag First"), { steps: 12 });
+    await expect(
+      page.locator("button[aria-label^='Drag ']").first(),
+    ).toHaveAttribute("aria-label", "Drag Second");
+    await click("Media library & import");
+    await page
+      .locator("input[type=file]")
+      .first()
+      .setInputFiles({
+        name: "bad.exe",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("unsupported"),
+      });
+    await expect(
+      page.getByText("Unsupported type, name or size"),
+    ).toBeVisible();
+    await click("Exclude");
+    await page.locator("input[webkitdirectory]").evaluate((input) => {
+      const dt = new DataTransfer();
+      function add(path: string, type: string, body: string) {
+        const file = new File([body], path.split("/").pop()!, { type });
+        Object.defineProperty(file, "webkitRelativePath", { value: path });
+        dt.items.add(file);
+      }
+      for (const n of [10, 2])
+        add(
+          "Python/01 - Intro/" + n + " - Lesson " + n + ".mp4",
+          "video/mp4",
+          "\x00\x00\x00\x18ftypisom" + n,
+        );
+      add("Python/01 - Intro/Notes.pdf", "application/pdf", "%PDF-1.4");
+      for (let i = 1; i <= 100; i++)
+        add(
+          "Python/02 - Readings/" + i + " - Reading " + i + ".txt",
+          "text/plain",
+          "Material " + i,
+        );
+      (input as HTMLInputElement).files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const importButton = page.getByRole("button", { name: "Import 103 files" });
+    await expect(importButton).toBeEnabled({ timeout: 60000 });
+    await expect(page.getByLabel("Import lesson title").first()).toHaveValue(
+      "Lesson 2",
+    );
+    await importButton.click();
+    await expect(page.getByText("Reading 100", { exact: true })).toBeAttached();
+    await click("Preview as student");
+    await expect(
+      page.getByLabel("Choose lesson").locator("option"),
+    ).toHaveCount(105);
+    await click("Close");
+    await expect(page.locator("header").getByRole("status")).toContainText(
+      "Saved",
+    );
+    await page.reload();
+    await click("Curriculum");
+    await expect(page.getByText("Reading 100", { exact: true })).toBeAttached();
+    await click("Review & submit");
+    page.once("dialog", (d) => d.accept());
+    await click("Submit for approval");
+    await expect(
+      page.getByText("Pending Review", { exact: false }).first(),
+    ).toBeVisible();
     const path = new URL(page.url()).pathname;
     const slug = path.split("/").pop();
+    const { items } = await post("review-queue", {});
+    expect(items[0].draft.modules[2].lessons[0].resources).toHaveLength(1);
+    await post("review-course", {
+      slug,
+      version: items[0].version,
+      decision: "Published",
+      feedback: "",
+    });
     await page.goto(origin + "/courses/" + slug);
     await expect(
       page.getByRole("heading", { name: "Writing Effective AI Prompts" }),
     ).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(
-      "Write a prompt that asks for a table.",
-    );
+    await expect(page.locator("body")).not.toContainText("Private article");
     await post("enroll", { slug }, learner);
     const content = await post("content", { slug }, learner);
-    expect(content.assignments[0]).toContain(
-      "Write a prompt that asks for a table.",
-    );
+    expect(JSON.stringify(content)).toContain("Private article");
+    expect(JSON.stringify(content)).not.toContain("correct");
     await page.goto(origin + path);
-    await expect(page.locator("#price")).toBeDisabled();
+    await click("Pricing");
+    await expect(
+      page.getByRole("button", { name: "Paid", exact: true }),
+    ).toBeDisabled();
+    page.once("dialog", (d) => d.accept());
     await click("Archive course");
-    await click("Archive");
-    await expect(page.getByText("Course archived.")).toBeVisible();
-    await page.goto(origin + "/dashboard/lecturer");
-    await expect(page.getByText(/· Archived/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Restore course" }),
+    ).toBeVisible();
   } finally {
     server.kill();
     await admin.dispose();

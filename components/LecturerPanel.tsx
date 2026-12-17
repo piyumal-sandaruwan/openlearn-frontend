@@ -1,4 +1,5 @@
 "use client";
+import { statuses, type CourseRevision } from "@/lib/builder";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -155,10 +156,32 @@ export function LecturerPanel({
   const router = useRouter();
   const [query, search] = useState("");
   const [saved, setSaved] = useState("");
-  const filtered = courses.filter((c) =>
-    (c.title + " " + c.category)
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const [filter, choose] = useState("All statuses"),
+    [error, warn] = useState("");
+  async function mutate(c: TeachingCourse, action: string) {
+    if (
+      action === "archive" &&
+      !confirm("Archive " + c.title + "? Existing students retain access.")
+    )
+      return;
+    try {
+      const result = await api<CourseRevision>(action, {
+        slug: c.slug,
+        version: c.version,
+      });
+      if (action === "duplicate")
+        location.assign("/dashboard/lecturer/builder/" + result.slug);
+      else router.refresh();
+    } catch (e) {
+      warn((e as Error).message);
+    }
+  }
+  const filtered = courses.filter(
+    (c) =>
+      (filter === "All statuses" || (c.status ?? "Published") === filter) &&
+      (c.title + " " + c.category)
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
   );
   const total = courses.reduce((sum, c) => sum + c.enrollments, 0);
   const completed = courses.reduce((sum, c) => sum + c.completed, 0);
@@ -213,6 +236,18 @@ export function LecturerPanel({
           )}
           <div className="flex gap-3 items-center flex-wrap">
             {!!courses.length && (
+              <select
+                aria-label="Filter status"
+                className="bg-panel rounded-lg p-2 text-sm border"
+                value={filter}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {["All statuses", ...statuses].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            )}
+            {!!courses.length && (
               <div className="relative w-full sm:w-72">
                 <Search
                   className="absolute top-3 left-3 text-secondary"
@@ -236,6 +271,7 @@ export function LecturerPanel({
             </Link>
           </Button>
         </div>
+        {error && <p role="alert">{error}</p>}
         {saved && (
           <p
             role="status"
@@ -264,7 +300,10 @@ export function LecturerPanel({
             <Button
               variant="ghost"
               className="text-primary"
-              onClick={() => search("")}
+              onClick={() => {
+                search("");
+                choose("All statuses");
+              }}
             >
               Clear search
             </Button>
@@ -278,7 +317,7 @@ export function LecturerPanel({
               return (
                 <Card
                   key={c.slug}
-                  className="p-4 sm:p-5 gap-5 xl:gap-7 grid sm:grid-cols-[140px_1fr] xl:grid-cols-[160px_1fr_210px_auto] items-center"
+                  className="p-4 sm:p-5 gap-5 xl:gap-7 grid sm:grid-cols-[140px_1fr] xl:grid-cols-[140px_minmax(0,1fr)_135px_auto] items-center"
                 >
                   <Image
                     alt=""
@@ -297,7 +336,7 @@ export function LecturerPanel({
                         </span>
                       )}
                     </p>
-                    <h3 className="text-lg leading-snug">
+                    <h3 className="text-lg leading-snug break-words">
                       <Link
                         className="hover:text-primary"
                         href={
@@ -306,7 +345,7 @@ export function LecturerPanel({
                             : "/courses/") + c.slug
                         }
                       >
-                        {c.title}
+                        {c.title || "Untitled course"}
                         <ArrowUpRight
                           aria-hidden
                           className="inline ml-1 text-secondary"
@@ -315,10 +354,14 @@ export function LecturerPanel({
                       </Link>
                     </h3>
                     <p className="mt-2 text-sm text-secondary">
+                      {c.moduleCount ?? c.modules} modules · {c.lessons} lessons{" "}
+                      {c.updated &&
+                        " · " + new Date(c.updated).toLocaleDateString()}
+                      <br />
                       {c.enrollments} enrolled · {c.completed} completed
                     </p>
                   </div>
-                  <div className="sm:col-span-2 sm:col-start-1 xl:col-span-1 xl:col-start-auto row-start-auto sm:row-start-2 xl:row-start-auto sm:mr-28 xl:mr-0">
+                  <div className="sm:col-span-2 sm:col-start-1 xl:col-span-1 xl:col-start-auto row-start-auto sm:row-start-2 xl:row-start-auto sm:mr-44 xl:mr-0">
                     <div className="flex items-center justify-between gap-2 text-sm mb-2">
                       <span className="text-secondary">Avg. progress</span>
                       <span>{c.enrollments ? percent + "%" : "—"}</span>
@@ -330,12 +373,33 @@ export function LecturerPanel({
                   </div>
                   <div className="sm:col-start-2 sm:row-start-2 sm:justify-self-end xl:col-start-auto xl:row-start-auto">
                     {c.status ? (
-                      <Button asChild variant="outline">
+                      <div className="grid grid-cols-2 gap-2 text-sm text-primary">
                         <Link href={"/dashboard/lecturer/builder/" + c.slug}>
-                          <Pencil size={15} />
-                          Manage
+                          Edit
                         </Link>
-                      </Button>
+                        <Link
+                          href={
+                            "/dashboard/lecturer/builder/" +
+                            c.slug +
+                            "?preview=1"
+                          }
+                        >
+                          Preview
+                        </Link>
+                        <button
+                          className="text-left"
+                          onClick={() => mutate(c, "duplicate")}
+                        >
+                          Duplicate
+                        </button>
+                        {c.live &&
+                          c.status !== "Archived" &&
+                          c.status !== "Pending Review" && (
+                            <button onClick={() => mutate(c, "archive")}>
+                              Archive
+                            </button>
+                          )}
+                      </div>
                     ) : (
                       <CourseEditor
                         course={c}

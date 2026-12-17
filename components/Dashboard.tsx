@@ -27,8 +27,14 @@ import { api } from "@/lib/api";
 import type { Course } from "@/lib/courses";
 import type { Enrollment } from "@/lib/server/catalog";
 
-type Lesson = { course: Course; assignments: string[]; progress: number };
+import { Viewer, type Delivery } from "./builder/Viewer";
+type Lesson = Partial<Delivery> & {
+  course: Course;
+  assignments: string[];
+  progress: number;
+};
 export function Dashboard({
+  initialMine = false,
   teaching = [],
   accountId,
   name,
@@ -36,6 +42,7 @@ export function Dashboard({
   courses,
   records,
 }: {
+  initialMine?: boolean;
   teaching?: TeachingCourse[];
   accountId: string;
   name: string;
@@ -43,7 +50,7 @@ export function Dashboard({
   courses: Course[];
   records: Enrollment[];
 }) {
-  const [mine, setMine] = useState(false);
+  const [mine, setMine] = useState(initialMine);
   const [lesson, setLesson] = useState<Lesson>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,7 +96,10 @@ export function Dashboard({
         { slug, progress, paid: l.course.price ? 1 : 0 },
         ...entries.filter((r) => r.slug !== slug),
       ]);
-      setLesson({ ...l, progress });
+      if (l.units) {
+        const data = await api<Omit<Lesson, "course">>("content", { slug });
+        setLesson({ ...data, course: l.course });
+      } else setLesson({ ...l, progress });
     });
   }
   function logout() {
@@ -362,7 +372,55 @@ export function Dashboard({
                           " of " +
                           lesson.assignments.length}
                     </Dialog.Description>
-                    {lesson.progress === lesson.assignments.length ? (
+                    {lesson.units ? (
+                      <div className="grid gap-4">
+                        {lesson.certificateEligible && (
+                          <span className="text-teal-300">
+                            Eligible for a certificate
+                          </span>
+                        )}
+                        <Viewer
+                          key={lesson.progress + "-" + lesson.done?.length}
+                          next={
+                            lesson.progress < lesson.units.length
+                              ? (id) =>
+                                  run(async () => {
+                                    const slug = lesson.course.slug;
+                                    await api("lesson-complete", {
+                                      slug,
+                                      lesson: id,
+                                    });
+                                    const data = await api<
+                                      Omit<Lesson, "course">
+                                    >("content", { slug });
+                                    setLesson({
+                                      ...data,
+                                      course: lesson.course,
+                                    });
+                                  })
+                              : undefined
+                          }
+                          units={[
+                            [...(lesson.units[lesson.progress] ?? [])].sort(
+                              (a, b) =>
+                                Number(lesson.done?.includes(a.id)) -
+                                Number(lesson.done?.includes(b.id)),
+                            ),
+                            ...lesson.units.slice(lesson.progress + 1),
+                            ...lesson.units.slice(0, lesson.progress),
+                          ]}
+                          slug={lesson.course.slug}
+                        />
+                        {lesson.progress < lesson.units.length && (
+                          <Button
+                            disabled={busy}
+                            onClick={() => complete(lesson)}
+                          >
+                            Mark module complete
+                          </Button>
+                        )}
+                      </div>
+                    ) : lesson.progress === lesson.assignments.length ? (
                       <ol className="list-decimal pl-5 space-y-4">
                         {lesson.assignments.map((a, i) => (
                           <li

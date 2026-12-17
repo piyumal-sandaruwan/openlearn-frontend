@@ -6,12 +6,17 @@ export const metadata = {
   title: "Lecturer dashboard | OpenLearn",
   robots: { index: false, follow: false },
 };
-export default async function LecturerDashboard() {
+export default async function LecturerDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const user = await current();
   if (!user || user.role === "Pending") redirect("/sign-in?role=lecturer");
   if (user.role !== "Lecturer") redirect("/dashboard");
   return (
     <Dashboard
+      initialMine={(await searchParams).view === "courses"}
       role={user.role}
       accountId={user.id}
       name={user.name}

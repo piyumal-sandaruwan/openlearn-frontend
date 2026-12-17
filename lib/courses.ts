@@ -8,6 +8,8 @@ export const categories = [
 ] as const;
 export type Category = (typeof categories)[number];
 export interface Course {
+  previews?: boolean;
+  certificate?: boolean;
   slug: string;
   title: string;
   lecturer: string;

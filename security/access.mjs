@@ -285,44 +285,151 @@ test("Only admins can list and decide lecturer requests", async () => {
     0,
   );
 });
-test("Builder ownership, private drafts, version conflicts, paid access and archive", async () => {
+test("Private media, course review, approved revisions and server grading", async () => {
+  const upload = (
+    cookie,
+    name = "notes.txt",
+    mime = "text/plain",
+    body = "Private notes",
+    source = external,
+  ) =>
+    fetch(origin + "/api/media?name=" + encodeURIComponent(name), {
+      method: "POST",
+      body,
+      headers: { cookie, origin: source, "content-type": mime },
+    });
+  assert.equal((await upload(student)).status, 403);
+  assert.equal((await upload(owner, "../notes.txt")).status, 400);
+  assert.equal((await upload(owner, "virus.exe")).status, 400);
+  assert.equal(
+    (await upload(owner, "notes.pdf", "application/pdf")).status,
+    400,
+  );
+  assert.equal(
+    (
+      await upload(
+        owner,
+        "notes.txt",
+        "text/plain",
+        "text",
+        "https://invalid.example",
+      )
+    ).status,
+    403,
+  );
+  const { asset } = await (await upload(owner)).json();
+  assert.ok(asset?.id);
+  assert.ok((await (await upload(owner)).json()).reused);
+  const media = (cookie, method = "GET") =>
+    fetch(origin + "/api/media?id=" + asset.id, {
+      method,
+      headers: { cookie, origin: external },
+    });
+  assert.equal((await media(second)).status, 404);
+  assert.equal((await media(student)).status, 404);
+  const lesson = {
+    id: crypto.randomUUID(),
+    title: "Practice",
+    kind: "Quiz",
+    minutes: 5,
+    visible: true,
+    preview: false,
+    required: true,
+    release: "",
+    url: "",
+    body: "Private lecture content",
+    resources: [{ id: asset.id, name: asset.name }],
+    quiz: {
+      pass: 75,
+      attempts: 2,
+      time: 2,
+      questions: [
+        {
+          id: crypto.randomUUID(),
+          type: "Single",
+          options: ["left", "right"],
+          text: "Which direction?",
+          marks: 1,
+          correct: [1],
+          explanation: "Private key",
+        },
+      ],
+    },
+  };
   const draft = {
     title: "Practical course",
     category: "Design",
     level: "Beginner",
     photo: 1181675,
     description: "Learn about visual layouts in depth.",
+    details: "Learn <script>alert(1)</script> design",
+    subcategory: "Type",
+    language: "English",
+    outcomes: "Design",
     price: 500,
+    discount: 10,
     requirements: "",
+    certificate: true,
+    minimum: 100,
+    pass: 60,
+    sequential: true,
+    previews: false,
+    release: "",
     modules: [
       {
-        id: "ad7a107d-7454-49ef-a186-d107d9d84968",
+        id: crypto.randomUUID(),
         title: "Typography",
         outcome: "Use fonts",
-        body: "Private lecture content",
-        exercise: "Private assignment instructions",
-        minutes: 25,
+        lessons: [
+          {
+            ...lesson,
+            id: crypto.randomUUID(),
+            kind: "Rich Text Article",
+            body: "Getting started",
+            resources: [],
+            quiz: undefined,
+          },
+          lesson,
+        ],
       },
     ],
   };
-  const create = { draft, slug: "", version: 0 };
-  await send(401, "publish", create);
-  for (const actor of [student, admin])
+  const create = { slug: "", version: 0, draft };
+  await send(401, "submit", create);
+  for (const actor of [admin, student])
     await send(403, "save-draft", create, actor);
-  await send(403, "publish", create, owner, "https://invalid.example");
+  await send(403, "publish", create, owner);
+  await send(403, "submit", create, owner, "https://invalid.example");
   for (const bad of [
-    { owner: "other" },
     { price: -1 },
+    { owner: "guest" },
+    { discount: 100 },
     { photo: 0 },
     { modules: [] },
     { modules: [...draft.modules, ...draft.modules] },
+    {
+      modules: [
+        {
+          ...draft.modules[0],
+          lessons: [
+            {
+              ...lesson,
+              url: "javascript:alert(1)",
+              kind: "External Link",
+              quiz: undefined,
+            },
+          ],
+        },
+      ],
+    },
   ])
     await send(
       400,
-      "publish",
+      "submit",
       { ...create, draft: { ...draft, ...bad } },
       owner,
     );
+  await send(400, "save-draft", create, second);
   const { slug, version } = await (
     await send(200, "save-draft", create, owner)
   ).json();
@@ -334,65 +441,101 @@ test("Builder ownership, private drafts, version conflicts, paid access and arch
       headers: { cookie },
     }).then((r) => r.text());
   assert.ok(!(await details()).includes(draft.title));
-  assert.ok((await editor(owner)).includes(draft.modules[0].body));
-  assert.ok(!(await editor(second)).includes(draft.modules[0].body));
-  await send(403, "save-draft", { ...ref, draft }, second);
-  await send(403, "delete-draft", ref, second);
-  await send(403, "publish", { ...ref, draft }, second);
+  assert.ok((await editor(owner)).includes(lesson.body));
+  assert.ok(!(await editor(second)).includes(lesson.body));
+  assert.equal((await media(owner, "DELETE")).status, 409);
+  for (const action of ["submit", "save-draft", "delete-draft", "duplicate"])
+    await send(
+      403,
+      action,
+      (action.includes("draft") && action === "delete-draft") ||
+        action === "duplicate"
+        ? ref
+        : { ...ref, draft },
+      second,
+    );
+  await send(200, "submit", { ...ref, draft }, owner);
+  await send(409, "save-draft", { slug, version: 2, draft }, owner);
   await send(404, "enroll", { slug }, student);
-  await send(200, "publish", { ...ref, draft }, owner);
-  await send(409, "save-draft", { ...ref, draft }, owner);
+  const decision = { slug, version: 2, decision: "Published", feedback: "" };
+  await send(403, "review-course", decision, owner);
+  await send(403, "review-queue", {}, student);
+  const queue = await (await send(200, "review-queue", {}, admin)).json();
+  assert.ok(!queue.items[0].draft.details.includes("script"));
+  await send(
+    200,
+    "review-course",
+    { ...decision, decision: "Changes Requested", feedback: "Please revise" },
+    admin,
+  );
+  assert.ok((await editor(owner)).includes("Please revise"));
+  await send(200, "save-draft", { slug, version: 3, draft }, owner);
+  await send(200, "submit", { slug, version: 4, draft }, owner);
+  await send(409, "review-course", decision, admin);
+  await send(200, "review-course", { ...decision, version: 5 }, admin);
   const html = await details();
   assert.ok(
     html.includes(draft.title) &&
-      !html.includes(draft.modules[0].body) &&
-      !html.includes(draft.modules[0].exercise),
+      !html.includes(lesson.body) &&
+      !html.includes("Private key"),
   );
   await send(403, "enroll", { slug }, student);
   await send(403, "content", { slug }, student);
+  assert.equal((await media(student)).status, 404);
   const purchase = { slug, ...recipient(account("one").email) };
   await send(200, "grant", purchase, admin);
-  assert.match(
-    JSON.stringify(
-      await (await send(200, "content", { slug }, student)).json(),
-    ),
-    /Private lecture content/,
+  const opening = await (await send(200, "content", { slug }, student)).text();
+  assert.ok(
+    opening.includes("Getting started") && !opening.includes(lesson.body),
   );
+  assert.equal((await media(student)).status, 404);
+  await send(403, "lesson-complete", { slug, lesson: lesson.id }, student);
+  await send(
+    200,
+    "lesson-complete",
+    { slug, lesson: draft.modules[0].lessons[0].id },
+    student,
+  );
+  const value = await (await send(200, "content", { slug }, student)).text();
+  assert.ok(
+    value.includes(lesson.body) &&
+      !value.includes("correct") &&
+      !value.includes("Private key"),
+  );
+  assert.equal((await media(student)).status, 200);
+  await send(403, "complete", { slug, index: 0 }, student);
+  const exam = { slug, lesson: lesson.id };
+  await send(400, "assess", { ...exam, answers: [[1]] }, student);
+  await send(200, "assess", exam, student);
+  await send(200, "assess", { ...exam, answers: [[1]] }, student);
+  await send(200, "complete", { slug, index: 0 }, student);
   await send(
     409,
-    "publish",
-    { slug, version: 2, draft: { ...draft, price: 0 } },
+    "save-draft",
+    { slug, version: 6, draft: { ...draft, price: 100 } },
     owner,
   );
-  await send(409, "delete-draft", { slug, version: 2 }, owner);
+  await send(409, "delete-draft", { slug, version: 6 }, owner);
   await send(
     200,
     "save-draft",
-    { slug, version: 2, draft: { ...draft, title: "Not live yet" } },
+    { slug, version: 6, draft: { ...draft, title: "Not live yet" } },
     owner,
   );
   assert.ok(!(await details()).includes("Not live yet"));
-  await send(403, "archive", { slug, version: 3 }, second);
-  await send(200, "archive", { slug, version: 3 }, owner);
+  await send(403, "archive", { slug, version: 7 }, second);
+  await send(200, "archive", { slug, version: 7 }, owner);
   assert.ok(!(await details()).includes(draft.title));
   await send(200, "content", { slug }, student);
   await send(404, "enroll", { slug }, other);
   await send(200, "revoke", purchase, admin);
   await send(404, "content", { slug }, student);
-  await send(
-    200,
-    "publish",
-    { slug, version: 4, draft: { ...draft, price: 0 } },
-    owner,
-  );
-  await send(200, "enroll", { slug }, student);
-  await send(200, "complete", { slug, index: 0 }, student);
-  await send(403, "restore", { slug, version: 5 }, second);
-  await send(200, "restore", { slug, version: 5 }, owner);
-  const disposable = await (
-    await send(200, "save-draft", create, owner)
+  assert.equal((await media(student)).status, 404);
+  await send(200, "restore", { slug, version: 8 }, owner);
+  const copy = await (
+    await send(200, "duplicate", { slug, version: 9 }, owner)
   ).json();
-  await send(200, "delete-draft", { slug: disposable.slug, version: 1 }, owner);
+  await send(200, "delete-draft", { slug: copy.slug, version: 1 }, owner);
 });
 test("Rate limits, logout, idle and absolute expiry", async () => {
   for (let i = 0; i < 8; i++) await send(401, "login", account("unknown"));

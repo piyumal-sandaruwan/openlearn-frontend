@@ -1,3 +1,4 @@
+import { FreePreview } from "./builder/Viewer";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -73,6 +74,7 @@ function Enrollment({
               <Link href="/sign-in">Sign in to enroll</Link>
             </Button>
           )}
+          {student && c.previews && !access && <FreePreview slug={c.slug} />}
           {error && <p role="alert">{error}</p>}
         </div>
         <ul className="grid gap-4 text-sm text-secondary border-t pt-5">
@@ -86,7 +88,9 @@ function Enrollment({
                       ? " on-demand lesson"
                       : " on-demand lessons"),
                   "Learn at your own pace",
-                  "Certificate of completion",
+                  c.certificate === false
+                    ? "Practice course"
+                    : "Certificate of completion",
                 ][i]
               }
             </li>

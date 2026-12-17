@@ -4,7 +4,12 @@ import { courses } from "../courses";
 import { db, type Actor } from "./store";
 
 export interface TeachingCourse {
-  status?: "Draft" | "Published" | "Archived";
+  status?: import("../builder").CourseRevision["status"];
+  version?: number;
+  updated?: number;
+  lessons?: number;
+  moduleCount?: number;
+  live?: boolean;
   unpublished?: boolean;
   slug: string;
   title: string;
@@ -47,6 +52,7 @@ GROUP BY c.slug,c.description,e.paid,e.progress
       description: row.description ?? c.description,
       photo: c.photo,
       modules: c.modules.length,
+      lessons: c.lessons,
       completed: 0,
       progress: 0,
       enrollments: 0,

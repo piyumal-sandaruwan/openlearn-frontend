@@ -1,8 +1,6 @@
-import {
-  writeCourse,
-  courseBySlug,
-  privateLessons,
-} from "@/lib/server/builder";
+import { trusted } from "@/lib/server/origin";
+import { advance, canComplete, content, assess } from "@/lib/server/delivery";
+import { writeCourse, courseBySlug, review } from "@/lib/server/builder";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -247,16 +245,7 @@ function admin(action: string, data: unknown, reviewer: string) {
   return send({ ok: true });
 }
 async function handle(req: NextRequest, action: string) {
-  const origin = req.headers.get("origin") || "";
-  const expected = process.env.OPENLEARN_ORIGIN;
-  const local = /^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}$/.test(origin);
-  if (
-    (expected ? origin !== expected : !local) ||
-    (!local && !origin.startsWith("https://")) ||
-    new URL(origin).host !== req.headers.get("host") ||
-    req.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return forbidden();
+  if (!trusted(req)) return forbidden();
   if (
     req.headers.get("content-type")?.split(";")[0].trim() !== "application/json"
   )
@@ -265,6 +254,9 @@ async function handle(req: NextRequest, action: string) {
   const building = [
     "save-draft",
     "publish",
+    "submit",
+    "duplicate",
+    "withdraw",
     "archive",
     "delete-draft",
     "restore",
@@ -276,7 +268,7 @@ async function handle(req: NextRequest, action: string) {
     if (actor.role !== "Lecturer") return forbidden();
     if (!limit("builder:" + actor.id, 40, 60)) return slow();
   }
-  const data = await read(req, building ? 512 * 1024 : 8192).catch(
+  const data = await read(req, building ? 2100000 : 8192).catch(
     () => undefined,
   );
   if (!data) return invalid();
@@ -338,6 +330,19 @@ async function handle(req: NextRequest, action: string) {
             .immediate()
         : admin(action, data, user.id)
       : forbidden();
+  if (
+    action === "review-course" ||
+    action === "review-queue" ||
+    action === "assess"
+  ) {
+    const result =
+      action === "assess" ? assess(user, data) : review(user, action, data);
+    return send(result.data, result.status);
+  }
+  if (action === "lesson-complete")
+    return advance(user, data)
+      ? send({ ok: true })
+      : error(403, "This lesson is unavailable or requires a passing score.");
   if (building) {
     const response = writeCourse(user, action, data);
     return send(response.data, response.status);
@@ -386,7 +391,7 @@ async function handle(req: NextRequest, action: string) {
   if (user.role !== "Student") return forbidden();
   const parsed = (
     action === "complete"
-      ? target.extend({ index: z.number().int().min(0).max(100) })
+      ? target.extend({ index: z.number().int().min(0).max(150) })
       : target
   ).safeParse(data);
   if (!parsed.success) return invalid();
@@ -416,11 +421,15 @@ async function handle(req: NextRequest, action: string) {
       return forbidden();
     return send({ ok: true });
   }
+  if (action === "preview")
+    return send(content(user.id, slug, true) ?? { units: [] });
   const row = enrolled(user.id).find((r) => r.slug === slug);
   if (!row) return forbidden();
   if (action === "content")
     return send({
-      assignments: exercises[slug] ?? privateLessons(user.id, slug),
+      ...(Object.hasOwn(exercises, slug)
+        ? { assignments: exercises[slug] }
+        : content(user.id, slug)),
       progress: row.progress,
     });
   if (
@@ -429,6 +438,14 @@ async function handle(req: NextRequest, action: string) {
     parsed.data.index === row.progress &&
     row.progress < c.modules.length
   ) {
+    if (
+      !Object.hasOwn(exercises, slug) &&
+      !canComplete(user.id, slug, row.progress)
+    )
+      return error(
+        403,
+        "Finish required lessons in order, pass assessments and check release dates.",
+      );
     const updated = db()
       .prepare(
         "UPDATE enrollments SET progress=progress+1,updated=? WHERE uid=? AND slug=? AND progress=? AND (paid=1 OR ?=0)",
