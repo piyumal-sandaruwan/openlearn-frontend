@@ -1,0 +1,9 @@
+# OpenLearn visual system
+
+Use Geist Sans with #F8FAFC text on #020617 navy. Alternate #0A1122 bands with #0F172A panels and #1E293B hover surfaces. Use #233149 borders, #B5C6DF secondary text, #60A5FF accent text and #2463EA primary buttons. Keep the sample certificate on white paper.
+
+Keep the page within 1280px with 5% side gutters. Use 4px spacing increments, 10px controls and 12px cards. Center the text-only hero and use consistent 16:9 course crops. Avoid overlays on photos. Use bold compact headings and regular body text. Only the introductory label animates. Respect reduced motion.
+
+Course cards use one column below 640px, two from 640px and four from 1024px. Switch to compact navigation below 1280px. Keep keyboard focus visible and use text alongside ratings and metadata.
+
+
